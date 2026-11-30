@@ -125,7 +125,9 @@ class _ConvenioFormState extends State<ConvenioForm> {
                     DropdownMenuItem(
                       value: c.id,
                       child: Text(
-                        '${c.nome} · ${c.documentoFormatado}',
+                        '${c.razaoSocial}'
+                        '${c.fantasiaDistinta.isEmpty ? '' : ' (${c.fantasiaDistinta})'}'
+                        ' · ${c.documentoFormatado}',
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

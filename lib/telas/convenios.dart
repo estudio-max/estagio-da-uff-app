@@ -27,6 +27,9 @@ class _ConveniosPageState extends State<ConveniosPage> {
   String _busca = '';
   Vigencia? _filtro;
   int? _venceEm;
+  // Guardados para não reabrir os streams a cada busca ou filtro.
+  late final _concedentes = widget.repo.concedentes();
+  late final _convenios = widget.repo.convenios();
 
   void _novo() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => ConvenioForm(repo: widget.repo)),
@@ -57,188 +60,204 @@ class _ConveniosPageState extends State<ConveniosPage> {
                 icon: const Icon(Icons.add),
                 label: const Text('Novo convênio'),
               ),
-        body: StreamBuilder<List<Convenio>>(
-          stream: widget.repo.convenios(),
-          builder: (context, snap) {
-            if (snap.hasError) {
-              return const Center(child: Text('Não foi possível carregar.'));
-            }
-            final todos = snap.data;
-            if (todos == null) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final hoje = widget.agora();
-            final contagem = <Vigencia, int>{
-              for (final v in Vigencia.values) v: 0,
-            };
-            for (final c in todos) {
-              contagem.update(c.vigencia(hoje), (n) => n + 1);
-            }
-            final vencendo = todos
-                .where((c) => c.venceEm(hoje, faixasVencimento.first))
-                .length;
-            final termo = _busca.trim().toLowerCase();
-            final lista =
-                todos.where((c) {
-                  if (_filtro != null && c.vigencia(hoje) != _filtro) {
-                    return false;
-                  }
-                  if (_venceEm != null && !c.venceEm(hoje, _venceEm!)) {
-                    return false;
-                  }
-                  return termo.isEmpty ||
-                      c.concedenteNome.toLowerCase().contains(termo) ||
-                      c.numero.toLowerCase().contains(termo) ||
-                      c.processoSei.toLowerCase().contains(termo);
-                }).toList()..sort(
-                  (a, b) => (b.inicioVigencia ?? DateTime(1900)).compareTo(
-                    a.inicioVigencia ?? DateTime(1900),
-                  ),
-                );
+        body: StreamBuilder<List<Concedente>>(
+          stream: _concedentes,
+          builder: (context, snapK) => StreamBuilder<List<Convenio>>(
+            stream: _convenios,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return const Center(child: Text('Não foi possível carregar.'));
+              }
+              final todos = snap.data;
+              // Sem as concedentes (erro), a lista segue com o nome copiado.
+              if (todos == null || (snapK.data == null && !snapK.hasError)) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final concedentes = {
+                for (final k in snapK.data ?? const <Concedente>[]) k.id: k,
+              };
+              final nomes = {
+                for (final c in todos)
+                  c.id: nomesDaConcedente(c, concedentes[c.concedenteId]),
+              };
+              final hoje = widget.agora();
+              final contagem = <Vigencia, int>{
+                for (final v in Vigencia.values) v: 0,
+              };
+              for (final c in todos) {
+                contagem.update(c.vigencia(hoje), (n) => n + 1);
+              }
+              final vencendo = todos
+                  .where((c) => c.venceEm(hoje, faixasVencimento.first))
+                  .length;
+              final termo = _busca.trim().toLowerCase();
+              final lista =
+                  todos.where((c) {
+                    if (_filtro != null && c.vigencia(hoje) != _filtro) {
+                      return false;
+                    }
+                    if (_venceEm != null && !c.venceEm(hoje, _venceEm!)) {
+                      return false;
+                    }
+                    final n = nomes[c.id]!;
+                    return termo.isEmpty ||
+                        n.razaoSocial.toLowerCase().contains(termo) ||
+                        n.fantasia.toLowerCase().contains(termo) ||
+                        c.concedenteNome.toLowerCase().contains(termo) ||
+                        c.numero.toLowerCase().contains(termo) ||
+                        c.processoSei.toLowerCase().contains(termo);
+                  }).toList()..sort(
+                    (a, b) => (b.inicioVigencia ?? DateTime(1900)).compareTo(
+                      a.inicioVigencia ?? DateTime(1900),
+                    ),
+                  );
 
-            Widget resumo(
-              String rotulo,
-              int valor,
-              Color cor, {
-              required bool selecionado,
-              required VoidCallback aoTocar,
-              bool alerta = false,
-            }) => _CartaoResumo(
-              rotulo: rotulo,
-              valor: valor,
-              cor: cor,
-              selecionado: selecionado,
-              alerta: alerta,
-              aoTocar: aoTocar,
-            );
+              Widget resumo(
+                String rotulo,
+                int valor,
+                Color cor, {
+                required bool selecionado,
+                required VoidCallback aoTocar,
+                bool alerta = false,
+              }) => _CartaoResumo(
+                rotulo: rotulo,
+                valor: valor,
+                cor: cor,
+                selecionado: selecionado,
+                alerta: alerta,
+                aoTocar: aoTocar,
+              );
 
-            return CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(margem, 28, margem, 0),
-                  sliver: SliverList.list(
-                    children: [
-                      CabecalhoPagina(
-                        titulo: 'Convênios',
-                        subtitulo:
-                            'Convênios de estágio da UFF com as concedentes.',
-                        acoes: [
-                          if (largo)
-                            FilledButton.icon(
-                              onPressed: _novo,
-                              icon: const Icon(Icons.add),
-                              label: const Text('Novo convênio'),
+              return CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(margem, 28, margem, 0),
+                    sliver: SliverList.list(
+                      children: [
+                        CabecalhoPagina(
+                          titulo: 'Convênios',
+                          subtitulo:
+                              'Convênios de estágio da UFF com as concedentes.',
+                          acoes: [
+                            if (largo)
+                              FilledButton.icon(
+                                onPressed: _novo,
+                                icon: const Icon(Icons.add),
+                                label: const Text('Novo convênio'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        _Grade(
+                          children: [
+                            resumo(
+                              'Vigentes',
+                              contagem[Vigencia.vigente]!,
+                              corVigencia(Vigencia.vigente),
+                              selecionado:
+                                  _filtro == Vigencia.vigente &&
+                                  _venceEm == null,
+                              aoTocar: () => setState(() {
+                                _filtro = Vigencia.vigente;
+                                _venceEm = null;
+                              }),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _Grade(
-                        children: [
-                          resumo(
-                            'Vigentes',
-                            contagem[Vigencia.vigente]!,
-                            corVigencia(Vigencia.vigente),
-                            selecionado:
-                                _filtro == Vigencia.vigente && _venceEm == null,
-                            aoTocar: () => setState(() {
-                              _filtro = Vigencia.vigente;
-                              _venceEm = null;
-                            }),
-                          ),
-                          resumo(
-                            'Vencem em ${faixasVencimento.first} dias',
-                            vencendo,
-                            Cores.alertaTexto,
-                            alerta: vencendo > 0,
-                            selecionado:
-                                _venceEm == faixasVencimento.first &&
-                                _filtro == null,
-                            aoTocar: () => setState(() {
-                              _filtro = null;
-                              _venceEm = faixasVencimento.first;
-                            }),
-                          ),
-                          resumo(
-                            'Em tramitação',
-                            contagem[Vigencia.emTramitacao]!,
-                            corVigencia(Vigencia.emTramitacao),
-                            selecionado: _filtro == Vigencia.emTramitacao,
-                            aoTocar: () => setState(() {
-                              _filtro = Vigencia.emTramitacao;
-                              _venceEm = null;
-                            }),
-                          ),
-                          resumo(
-                            'Vencidos',
-                            contagem[Vigencia.vencido]!,
-                            corVigencia(Vigencia.vencido),
-                            selecionado: _filtro == Vigencia.vencido,
-                            aoTocar: () => setState(() {
-                              _filtro = Vigencia.vencido;
-                              _venceEm = null;
-                            }),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _Filtros(
-                        total: todos.length,
-                        contagem: contagem,
-                        filtro: _filtro,
-                        venceEm: _venceEm,
-                        aoBuscar: (v) => setState(() => _busca = v),
-                        aoFiltrar: (v) => setState(() => _filtro = v),
-                        aoVencer: (d) => setState(() => _venceEm = d),
-                      ),
-                    ],
+                            resumo(
+                              'Vencem em ${faixasVencimento.first} dias',
+                              vencendo,
+                              Cores.alertaTexto,
+                              alerta: vencendo > 0,
+                              selecionado:
+                                  _venceEm == faixasVencimento.first &&
+                                  _filtro == null,
+                              aoTocar: () => setState(() {
+                                _filtro = null;
+                                _venceEm = faixasVencimento.first;
+                              }),
+                            ),
+                            resumo(
+                              'Em tramitação',
+                              contagem[Vigencia.emTramitacao]!,
+                              corVigencia(Vigencia.emTramitacao),
+                              selecionado: _filtro == Vigencia.emTramitacao,
+                              aoTocar: () => setState(() {
+                                _filtro = Vigencia.emTramitacao;
+                                _venceEm = null;
+                              }),
+                            ),
+                            resumo(
+                              'Vencidos',
+                              contagem[Vigencia.vencido]!,
+                              corVigencia(Vigencia.vencido),
+                              selecionado: _filtro == Vigencia.vencido,
+                              aoTocar: () => setState(() {
+                                _filtro = Vigencia.vencido;
+                                _venceEm = null;
+                              }),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        _Filtros(
+                          total: todos.length,
+                          contagem: contagem,
+                          filtro: _filtro,
+                          venceEm: _venceEm,
+                          aoBuscar: (v) => setState(() => _busca = v),
+                          aoFiltrar: (v) => setState(() => _filtro = v),
+                          aoVencer: (d) => setState(() => _venceEm = d),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                if (lista.isEmpty)
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: margem),
-                    sliver: const SliverToBoxAdapter(
-                      child: _Moldura(
-                        ultimo: true,
-                        child: Padding(
-                          padding: EdgeInsets.all(32),
-                          child: Center(child: Text('Nenhum convênio.')),
+                  if (lista.isEmpty)
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: margem),
+                      sliver: const SliverToBoxAdapter(
+                        child: _Moldura(
+                          ultimo: true,
+                          child: Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Center(child: Text('Nenhum convênio.')),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: margem),
+                      sliver: SliverList.builder(
+                        itemCount: lista.length,
+                        itemBuilder: (context, i) => _Moldura(
+                          ultimo: i == lista.length - 1,
+                          child: _LinhaConvenio(
+                            c: lista[i],
+                            nomes: nomes[lista[i].id]!,
+                            hoje: hoje,
+                            largo: largo,
+                            aoTocar: () => _abrir(lista[i]),
+                          ),
                         ),
                       ),
                     ),
-                  )
-                else
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: margem),
-                    sliver: SliverList.builder(
-                      itemCount: lista.length,
-                      itemBuilder: (context, i) => _Moldura(
-                        ultimo: i == lista.length - 1,
-                        child: _LinhaConvenio(
-                          c: lista[i],
-                          hoje: hoje,
-                          largo: largo,
-                          aoTocar: () => _abrir(lista[i]),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(margem, 12, margem, 96),
+                      child: Text(
+                        lista.length == 1
+                            ? '1 convênio'
+                            : '${lista.length} convênios',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Cores.textoFraco,
                         ),
                       ),
                     ),
                   ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(margem, 12, margem, 96),
-                    child: Text(
-                      lista.length == 1
-                          ? '1 convênio'
-                          : '${lista.length} convênios',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Cores.textoFraco,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       );
     },
@@ -465,12 +484,14 @@ class _Filtros extends StatelessWidget {
 class _LinhaConvenio extends StatelessWidget {
   const _LinhaConvenio({
     required this.c,
+    required this.nomes,
     required this.hoje,
     required this.largo,
     required this.aoTocar,
   });
 
   final Convenio c;
+  final ({String razaoSocial, String fantasia}) nomes;
   final DateTime hoje;
   final bool largo;
   final VoidCallback aoTocar;
@@ -484,13 +505,9 @@ class _LinhaConvenio extends StatelessWidget {
     final identificacao = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          c.concedenteNome,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: Cores.marinho,
-          ),
+        NomeConcedente(
+          razaoSocial: nomes.razaoSocial,
+          fantasia: nomes.fantasia,
         ),
         const SizedBox(height: 2),
         Text(

@@ -124,12 +124,14 @@ class _ConcedentesPageState extends State<ConcedentesPage> {
               horizontal: 20,
               vertical: 4,
             ),
-            title: Text(
-              c.nome,
-              style: const TextStyle(
+            title: NomeConcedente(
+              razaoSocial: c.razaoSocial,
+              fantasia: c.fantasiaDistinta,
+              estilo: const TextStyle(
                 fontWeight: FontWeight.w600,
                 color: Cores.marinho,
               ),
+              estiloFantasia: const TextStyle(color: Cores.texto),
             ),
             subtitle: Text(
               '${c.documentoFormatado.isEmpty ? 'sem documento' : c.documentoFormatado}'

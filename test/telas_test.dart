@@ -1,5 +1,6 @@
 import 'package:estagios_uff/auth/login_page.dart';
 import 'package:estagios_uff/dominio/modelos.dart';
+import 'package:estagios_uff/telas/comum.dart';
 import 'package:estagios_uff/telas/concedentes.dart';
 import 'package:estagios_uff/telas/convenio_detalhe.dart';
 import 'package:estagios_uff/telas/convenios.dart';
@@ -112,6 +113,98 @@ void main() {
     });
   });
 
+  group('razão social e nome fantasia', () {
+    final semFantasia = Concedente(
+      id: 'c2',
+      documento: '11444777000161',
+      razaoSocial: 'Outra Fictícia S.A.',
+      tipo: TipoConcedente.empresaPrivada,
+      uf: 'RJ',
+      cidade: 'Niterói',
+    );
+    RepositorioEmMemoria repoComDuas() => RepositorioEmMemoria(
+      concedentes: [empresa, semFantasia],
+      convenios: [
+        convenio('1', 'PR-001/2026', DateTime(2026), DateTime(2030)),
+        convenio(
+          '2',
+          'PR-002/2026',
+          DateTime(2026),
+          DateTime(2030),
+        ).copyWith(concedenteId: 'c2', concedenteNome: 'Outra Fictícia S.A.'),
+      ],
+    );
+
+    /// O nome fantasia aparece logo abaixo da razão social, no mesmo bloco.
+    void expectFantasiaAbaixo(
+      WidgetTester tester,
+      String razao,
+      String fantasia,
+    ) {
+      final r = find.text(razao);
+      final f = find.text(fantasia);
+      expect(r, findsOneWidget);
+      expect(f, findsOneWidget);
+      expect(
+        find.ancestor(of: f, matching: find.byType(NomeConcedente)),
+        findsOneWidget,
+      );
+      expect(tester.getTopLeft(f).dy, greaterThan(tester.getTopLeft(r).dy));
+    }
+
+    testWidgets('a lista de convênios mostra as duas e busca pelas duas', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConveniosPage(repo: repoComDuas(), agora: () => hoje),
+        ),
+      );
+      expectFantasiaAbaixo(tester, 'Empresa Fictícia Ltda', 'Fictícia');
+      // Sem nome fantasia, só a razão social.
+      expect(find.text('Outra Fictícia S.A.'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'ltda');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('PR-001/2026'), findsOneWidget);
+      expect(find.textContaining('PR-002/2026'), findsNothing);
+    });
+
+    testWidgets('sem a concedente, a lista usa o nome copiado no convênio', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConveniosPage(
+            repo: RepositorioEmMemoria(
+              convenios: [
+                convenio('1', 'PR-001/2026', DateTime(2026), DateTime(2030)),
+              ],
+            ),
+            agora: () => hoje,
+          ),
+        ),
+      );
+      expect(find.text('Fictícia'), findsOneWidget);
+    });
+
+    testWidgets('a lista de concedentes mostra as duas', (tester) async {
+      await abrir(tester, Scaffold(body: ConcedentesPage(repo: repoComDuas())));
+      expectFantasiaAbaixo(tester, 'Empresa Fictícia Ltda', 'Fictícia');
+      expect(find.text('Outra Fictícia S.A.'), findsOneWidget);
+    });
+
+    testWidgets('o detalhe do convênio mostra as duas', (tester) async {
+      await abrir(
+        tester,
+        ConvenioDetalhe(repo: repoComDuas(), id: '1', agora: () => hoje),
+      );
+      expectFantasiaAbaixo(tester, 'Empresa Fictícia Ltda', 'Fictícia');
+    });
+  });
+
   group('concedentes', () {
     testWidgets('CNPJ inválido mostra o erro e não salva (RN03)', (
       tester,
@@ -186,7 +279,9 @@ void main() {
         find.widgetWithText(DropdownButtonFormField<String>, 'Concedente'),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Fictícia ·').last);
+      await tester.tap(
+        find.textContaining('Empresa Fictícia Ltda (Fictícia) ·').last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(DropdownButtonFormField<Situacao>, 'Situação'),
@@ -212,7 +307,9 @@ void main() {
         find.widgetWithText(DropdownButtonFormField<String>, 'Concedente'),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Fictícia ·').last);
+      await tester.tap(
+        find.textContaining('Empresa Fictícia Ltda (Fictícia) ·').last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
