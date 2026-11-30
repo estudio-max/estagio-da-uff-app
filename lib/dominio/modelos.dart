@@ -162,7 +162,19 @@ class Concedente {
   final String ramoAtividade;
   final String email;
 
+  /// Nome curto, copiado no convênio (`concedente_nome`) para o painel e os
+  /// alertas. As telas mostram [razaoSocial] com [fantasiaDistinta] abaixo.
   String get nome => nomeFantasia.isNotEmpty ? nomeFantasia : razaoSocial;
+
+  /// Nome fantasia a mostrar abaixo da razão social: vazio quando não há ou
+  /// quando só repete a razão social (sem diferenciar caixa e espaços).
+  String get fantasiaDistinta {
+    final fantasia = nomeFantasia.trim();
+    return fantasia.toLowerCase() == razaoSocial.trim().toLowerCase()
+        ? ''
+        : fantasia;
+  }
+
   String get documentoFormatado => formatar(documento ?? '');
 
   Map<String, dynamic> toMap() => {

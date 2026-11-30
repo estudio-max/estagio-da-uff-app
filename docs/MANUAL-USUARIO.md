@@ -38,7 +38,7 @@ O menu continua à vista quando você abre um convênio. Tocar de novo na seçã
 Na seção **Convênios**:
 
 - **Resumo:** os quatro quadros do alto mostram quantos convênios estão vigentes, vencem em 30 dias, estão em tramitação e venceram. Toque num quadro para ver só esses. O de 30 dias fica laranja quando há algum.
-- **Busca:** digite no campo de cima parte do nome da concedente, o número do convênio (por exemplo, `PR-212/2026`) ou o número do processo SEI. A lista se ajusta enquanto você digita.
+- **Busca:** digite no campo de cima parte da razão social ou do nome fantasia da concedente, o número do convênio (por exemplo, `PR-212/2026`) ou o número do processo SEI. A lista se ajusta enquanto você digita.
 - **Filtros:** toque em um dos botões abaixo da busca para ver só um tipo de convênio; cada botão mostra quantos há. Toque em **Todos** para voltar a ver tudo.
 - **Vence em:** na linha de baixo, escolha **até 30 dias**, **até 90 dias**, **até 180 dias** ou **até 365 dias** para ver só os convênios vigentes que vencem nesse prazo. Toque de novo no mesmo botão para tirar o filtro.
 
@@ -74,7 +74,7 @@ Para voltar à lista, use a seta no canto superior esquerdo.
 2. Preencha:
    - **CPF ou CNPJ:** pode digitar com ou sem pontos e traços. Profissional liberal (pessoa física) usa o CPF.
    - **Razão social / nome:** o nome oficial.
-   - **Nome fantasia:** o nome pelo qual ela é conhecida (opcional). Se existir, é o que aparece nas listas.
+   - **Nome fantasia:** o nome pelo qual ela é conhecida (opcional). Se existir, aparece nas listas e no convênio logo abaixo da razão social.
    - **Tipo:** escolha o que melhor descreve (empresa privada, órgão público, ONG etc.).
    - **UF** e **Cidade.**
    - **Ramo de atividade** e **E-mail** (opcionais).

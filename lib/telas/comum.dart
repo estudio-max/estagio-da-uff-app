@@ -27,6 +27,58 @@ class Centralizado extends StatelessWidget {
 /// Largura a partir da qual o app usa o menu lateral e layouts de duas colunas.
 const larguraLarga = 900.0;
 
+/// Razão social e nome fantasia da concedente do convênio [c], lidos da
+/// concedente [k]. Sem a concedente (ainda não carregada ou sem acesso), cai
+/// no nome copiado no convênio.
+({String razaoSocial, String fantasia}) nomesDaConcedente(
+  Convenio c,
+  Concedente? k,
+) => k == null
+    ? (razaoSocial: c.concedenteNome, fantasia: '')
+    : (razaoSocial: k.razaoSocial, fantasia: k.fantasiaDistinta);
+
+/// A concedente pela razão social, com o nome fantasia logo abaixo quando
+/// houver, como na página pública.
+class NomeConcedente extends StatelessWidget {
+  const NomeConcedente({
+    required this.razaoSocial,
+    this.fantasia = '',
+    this.estilo,
+    this.estiloFantasia,
+    super.key,
+  });
+
+  final String razaoSocial;
+  final String fantasia;
+  final TextStyle? estilo;
+  final TextStyle? estiloFantasia;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        razaoSocial,
+        style:
+            estilo ??
+            const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: Cores.marinho,
+            ),
+      ),
+      if (fantasia.isNotEmpty)
+        Text(
+          fantasia,
+          style:
+              estiloFantasia ??
+              const TextStyle(fontSize: 14, color: Cores.texto),
+        ),
+    ],
+  );
+}
+
 /// Cor do texto do selo de cada vigência (contraste de 4,5:1 sobre o fundo).
 Color corVigencia(Vigencia v) => switch (v) {
   Vigencia.vigente => const Color(0xFF18693F),

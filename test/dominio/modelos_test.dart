@@ -160,6 +160,24 @@ void main() {
       );
       expect(c.nome, 'Fictícia');
     });
+
+    test('nome fantasia abaixo da razão social só quando acrescenta algo', () {
+      Concedente com(String razao, String fantasia) => Concedente(
+        razaoSocial: razao,
+        nomeFantasia: fantasia,
+        tipo: TipoConcedente.outros,
+        uf: 'RJ',
+        cidade: 'Niterói',
+      );
+      expect(
+        com('Empresa Fictícia Ltda', 'Fictícia').fantasiaDistinta,
+        'Fictícia',
+      );
+      expect(com('Empresa Fictícia Ltda', '').fantasiaDistinta, '');
+      // A importação das planilhas usa o nome fantasia como razão social
+      // quando esta falta: as duas linhas seriam iguais.
+      expect(com('Fictícia', ' FICTÍCIA ').fantasiaDistinta, '');
+    });
   });
 
   test('camposAlterados lista só o que mudou', () {
