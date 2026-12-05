@@ -15,7 +15,7 @@ Toda fase entrega as melhorias sobre o SIGAA que lhe cabem (REQUIREMENTS §4.0) 
 
 1. `git clone https://github.com/estudio-max/estagio-da-uff-app.git` e `./tools/ci` (precisa de Flutter, Node 22, Java 21 e Firebase CLI). Deve fechar verde.
 2. Desenvolvimento local: emuladores + `npm run seed` + `flutter run -d chrome` (ver `README.md`).
-3. **Nenhum PR de código aberto.** Os PRs 4 a 19 já estão na `main` (a revisão de outro desenvolvedor continua exigida pelo `CLAUDE.md`).
+3. **Nenhum PR de código aberto.** Os PRs 4 a 26 já estão na `main` (a revisão de outro desenvolvedor continua exigida pelo `CLAUDE.md`).
 4. **O que não está no GitHub, de propósito:** a senha da demonstração (pedir a quem a recebeu), a chave de serviço do `estagiosuff` (apagar depois da apresentação) e o `firebase login`. A configuração do app na nuvem vai por `--dart-define` (ver `docs/DEMO-NUVEM.md`).
 
 ### Pendências com dono
