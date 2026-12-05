@@ -19,83 +19,91 @@ class ConvenioDetalhe extends StatelessWidget {
   final DateTime Function() agora;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<Convenio?>(
-    stream: repo.convenio(id),
-    builder: (context, snap) {
-      final c = snap.data;
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(c?.concedenteNome ?? 'Convênio'),
-          actions: [
-            if (c != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: IconButton(
-                  tooltip: 'Editar',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ConvenioForm(repo: repo, convenio: c),
+  Widget build(BuildContext context) => StreamBuilder<List<Concedente>>(
+    stream: repo.concedentes(),
+    builder: (context, snapK) => StreamBuilder<Convenio?>(
+      stream: repo.convenio(id),
+      builder: (context, snap) {
+        final c = snap.data;
+        final k = snapK.data?.where((k) => k.id == c?.concedenteId).firstOrNull;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Convênio'),
+            actions: [
+              if (c != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: IconButton(
+                    tooltip: 'Editar',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ConvenioForm(repo: repo, convenio: c),
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-        body: c == null
-            ? const Center(child: CircularProgressIndicator())
-            : LayoutBuilder(
-                builder: (context, restricoes) {
-                  final hoje = agora();
-                  final principal = [
-                    _Etapas(repo: repo, convenioId: id),
-                    const SizedBox(height: 24),
-                    _Dados(c: c),
-                  ];
-                  final lateral = [
-                    _Alertas(repo: repo, convenioId: id),
-                    const SizedBox(height: 24),
-                    _Historico(repo: repo, convenioId: id),
-                  ];
-                  return Centralizado(
-                    larguraMaxima: 1140,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
-                      children: [
-                        _Resumo(c: c, hoje: hoje),
-                        if (c.inicioVigencia != null ||
-                            c.fimVigencia != null) ...[
+            ],
+          ),
+          body: c == null
+              ? const Center(child: CircularProgressIndicator())
+              : LayoutBuilder(
+                  builder: (context, restricoes) {
+                    final hoje = agora();
+                    final principal = [
+                      _Etapas(repo: repo, convenioId: id),
+                      const SizedBox(height: 24),
+                      _Dados(c: c),
+                    ];
+                    final lateral = [
+                      _Alertas(repo: repo, convenioId: id),
+                      const SizedBox(height: 24),
+                      _Historico(repo: repo, convenioId: id),
+                    ];
+                    return Centralizado(
+                      larguraMaxima: 1140,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
+                        children: [
+                          _Resumo(
+                            c: c,
+                            nomes: nomesDaConcedente(c, k),
+                            hoje: hoje,
+                          ),
+                          if (c.inicioVigencia != null ||
+                              c.fimVigencia != null) ...[
+                            const SizedBox(height: 24),
+                            _Vigencia(c: c, hoje: hoje),
+                          ],
                           const SizedBox(height: 24),
-                          _Vigencia(c: c, hoje: hoje),
+                          if (restricoes.maxWidth >= larguraLarga)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: Column(children: principal),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  flex: 2,
+                                  child: Column(children: lateral),
+                                ),
+                              ],
+                            )
+                          else ...[
+                            ...principal,
+                            const SizedBox(height: 24),
+                            ...lateral,
+                          ],
                         ],
-                        const SizedBox(height: 24),
-                        if (restricoes.maxWidth >= larguraLarga)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: Column(children: principal),
-                              ),
-                              const SizedBox(width: 24),
-                              Expanded(
-                                flex: 2,
-                                child: Column(children: lateral),
-                              ),
-                            ],
-                          )
-                        else ...[
-                          ...principal,
-                          const SizedBox(height: 24),
-                          ...lateral,
-                        ],
-                      ],
-                    ),
-                  );
-                },
-              ),
-      );
-    },
+                      ),
+                    );
+                  },
+                ),
+        );
+      },
+    ),
   );
 }
 
@@ -126,11 +134,13 @@ class _Linha extends StatelessWidget {
         );
 }
 
-/// Concedente, vigência derivada (RN02), número e processo.
+/// Concedente (razão social e nome fantasia), número, vigência derivada
+/// (RN02) e processo.
 class _Resumo extends StatelessWidget {
-  const _Resumo({required this.c, required this.hoje});
+  const _Resumo({required this.c, required this.nomes, required this.hoje});
 
   final Convenio c;
+  final ({String razaoSocial, String fantasia}) nomes;
   final DateTime hoje;
 
   @override
@@ -139,6 +149,16 @@ class _Resumo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        NomeConcedente(
+          razaoSocial: nomes.razaoSocial,
+          fantasia: nomes.fantasia,
+          estilo: tema.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: Cores.marinho,
+          ),
+          estiloFantasia: tema.bodyLarge?.copyWith(color: Cores.texto),
+        ),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 12,
           runSpacing: 8,
