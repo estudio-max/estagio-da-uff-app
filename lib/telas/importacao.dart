@@ -95,7 +95,7 @@ String textoConfirmacao(ResultadoImportacao r) {
 
 /// Rótulos das situações no resumo da importação das planilhas.
 const _rotulosSituacao = {
-  'finalizado': 'Finalizados',
+  'finalizado': 'Concluídos',
   'em_tramitacao': 'Em tramitação',
   'cancelado': 'Cancelados',
 };

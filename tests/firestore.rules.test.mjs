@@ -36,7 +36,7 @@ const divisao = () => env.authenticatedContext('d1', { divisao: true }).firestor
 const concedente = {
   documento: '11222333000181',
   razao_social: 'Empresa Fictícia Ltda',
-  tipo: 'empresa_privada',
+  tipo: 'privada',
   uf: 'RJ',
   cidade: 'Niterói',
 };
@@ -124,13 +124,49 @@ test('situação, minuta e origem fora da lista são barradas', async () => {
   }
 });
 
-test('concedente: tipo fora dos 9 da RN05 e documento ausente são barrados', async () => {
+test('concedente: tipo fora dos 6 da RN05 e documento ausente são barrados', async () => {
   await assertFails(addDoc(collection(divisao(), 'concedentes'), { ...concedente, tipo: 'x' }));
   await assertFails(addDoc(collection(divisao(), 'concedentes'), { ...concedente, documento: null }));
   await assertFails(addDoc(collection(divisao(), 'concedentes'), { ...concedente, documento: '123' }));
 });
 
+test('D29: os 6 tipos novos são aceitos; os 9 antigos não são mais gravados', async () => {
+  for (const tipo of ['privada', 'publica', 'ensino', 'ong_oscip', 'profissional_liberal', 'integradora']) {
+    await assertSucceeds(addDoc(collection(divisao(), 'concedentes'), { ...concedente, tipo }));
+  }
+  for (const tipo of ['empresa_privada', 'orgao_publico', 'agente_integracao', 'microempresa', 'outros']) {
+    await assertFails(addDoc(collection(divisao(), 'concedentes'), { ...concedente, tipo }));
+  }
+});
+
+test('D31: com pendência é situação válida, sem exigir número e datas', async () => {
+  await assertSucceeds(addDoc(collection(divisao(), 'convenios'), {
+    ...convenio, situacao: 'com_pendencia', numero: '', inicio_vigencia: null, fim_vigencia: null,
+  }));
+});
+
+test('PD01: e-mails adicionais e cursos são listas', async () => {
+  const novos = { emails_adicionais: ['rh@exemplo.test'], cursos: ['Direito (Bacharelado) — Niterói'] };
+  await assertSucceeds(addDoc(collection(divisao(), 'convenios'), { ...convenio, ...novos }));
+  await assertFails(addDoc(collection(divisao(), 'convenios'), { ...convenio, cursos: 'Direito' }));
+  await assertFails(addDoc(collection(divisao(), 'convenios'), { ...convenio, emails_adicionais: 'a@b.c' }));
+});
+
 // --- RF02: etapas ---
+
+test('PD05: as 15 etapas novas são aceitas; as antigas não são mais gravadas', async () => {
+  await semar(null, 'convenios/y', convenio);
+  const etapas = collection(divisao(), 'convenios/y/etapas');
+  for (const etapa of ['documentacao_pendencia', 'verificar_cadastro_externo', 'disponivel_assinatura_concedente',
+    'disponivel_assinatura_pro_reitora', 'despacho_elaborado', 'despacho_assinado_chefia',
+    'despacho_assinado_pro_reitora', 'enviado_cepex', 'extrato_elaborado', 'extrato_assinado_chefia',
+    'extrato_enviado_bs']) {
+    await assertSucceeds(addDoc(etapas, { etapa, data: '2026-09-01', observacao: '' }));
+  }
+  for (const etapa of ['assinatura_pro_reitor', 'ratificacao', 'extrato_bs', 'outra']) {
+    await assertFails(addDoc(etapas, { etapa, data: '2026-09-01' }));
+  }
+});
 
 test('divisão registra etapa; etapa inválida é barrada; ninguém apaga', async () => {
   await semar(null, 'convenios/x', convenio);

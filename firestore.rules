@@ -32,19 +32,21 @@ service cloud.firestore {
 
     function convenioValido() {
       let d = request.resource.data;
-      return d.situacao in ['em_tramitacao', 'finalizado', 'cancelado']
+      return d.situacao in ['em_tramitacao', 'com_pendencia', 'finalizado', 'cancelado']
         && d.minuta in ['padrao_uff', 'externa']
         && d.origem in ['concedente', 'uff']
         && d.concedente_id is string && d.concedente_id != ''
         && d.numero is string
+        && (!('emails_adicionais' in d) || d.emails_adicionais is list)
+        && (!('cursos' in d) || d.cursos is list)
         && dataValida() && finalizadoCompleto();
     }
 
     function concedenteValido() {
       let d = request.resource.data;
-      return d.tipo in ['ensino_privada', 'empresa_privada', 'ong_oscip', 'orgao_publico',
-                        'profissional_liberal', 'agente_integracao', 'ensino_publica',
-                        'microempresa', 'outros']
+      // D29: os 6 tipos pedidos pela Divisão; os 9 antigos só são lidos (o app converte).
+      return d.tipo in ['privada', 'publica', 'ensino', 'ong_oscip', 'profissional_liberal',
+                        'integradora']
         && d.razao_social is string && d.razao_social != ''
         && d.documento is string && d.documento.size() in [11, 14];
     }
@@ -63,9 +65,13 @@ service cloud.firestore {
       match /etapas/{etapaId} {
         allow read: if divisao();
         allow create, update: if divisao()
-          && request.resource.data.etapa in ['documentacao_recebida', 'analise', 'termo_preparado',
-                                             'assinatura_concedente', 'assinatura_pro_reitor',
-                                             'ratificacao', 'extrato_bs', 'outra']
+          // PD05: as 15 etapas pedidas pela Divisão; as antigas só são lidas.
+          && request.resource.data.etapa in ['documentacao_recebida', 'analise',
+               'documentacao_pendencia', 'verificar_cadastro_externo', 'termo_preparado',
+               'disponivel_assinatura_concedente', 'assinatura_concedente',
+               'disponivel_assinatura_pro_reitora', 'despacho_elaborado',
+               'despacho_assinado_chefia', 'despacho_assinado_pro_reitora', 'enviado_cepex',
+               'extrato_elaborado', 'extrato_assinado_chefia', 'extrato_enviado_bs']
           && request.resource.data.data is string;
         allow delete: if false;
       }

@@ -181,8 +181,7 @@ class _ConcedenteFormState extends State<ConcedenteForm> {
   late final _email = TextEditingController(
     text: widget.concedente?.email ?? '',
   );
-  late TipoConcedente _tipo =
-      widget.concedente?.tipo ?? TipoConcedente.empresaPrivada;
+  late TipoConcedente _tipo = widget.concedente?.tipo ?? TipoConcedente.privada;
   late String _uf = widget.concedente?.uf ?? 'RJ';
   Map<String, String> _erros = {};
   bool _salvando = false;

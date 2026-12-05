@@ -10,6 +10,7 @@ import 'tema.dart';
 /// Chave da vigência na resposta da Function (RN02), na ordem do Django.
 const _vigencias = {
   'em_tramitacao': Vigencia.emTramitacao,
+  'com_pendencia': Vigencia.comPendencia,
   'cancelado': Vigencia.cancelado,
   'a_iniciar': Vigencia.aIniciar,
   'vigente': Vigencia.vigente,
@@ -145,7 +146,7 @@ class _Conteudo extends StatelessWidget {
             'finalização, nos últimos ${d.periodoTramitacaoDias} dias.',
         children: [
           if (media == null || mediana == null)
-            const Text('Nenhum convênio finalizado no período.')
+            const Text('Nenhum convênio concluído no período.')
           else
             Wrap(
               spacing: 32,

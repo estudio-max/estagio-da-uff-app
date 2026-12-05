@@ -154,8 +154,18 @@ class FirestoreRepositorio implements Repositorio {
   @override
   Future<void> adicionarEtapa(String convenioId, Etapa etapa) async {
     final ref = _convenios.doc(convenioId);
+    final doc = await ref.get();
+    final atual = Convenio.fromMap(ref.id, doc.data() ?? const {});
+    final novo = comEtapaRegistrada(atual, etapa);
     await (_db.batch()
           ..set(ref.collection('etapas').doc(), etapa.toMap())
+          // Cópia da etapa atual para a lista (PD06); só muda se for a mais recente.
+          ..update(ref, {
+            'etapa_atual': novo.etapaAtual?.valor,
+            'etapa_atual_data': novo.etapaAtualData == null
+                ? null
+                : dataIso(novo.etapaAtualData!),
+          })
           ..set(ref.collection('historico').doc(), {
             'por': _auth.currentUser!.uid,
             'por_nome': _auth.currentUser!.email,

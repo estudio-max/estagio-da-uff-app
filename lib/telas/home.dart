@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../dados/painel.dart';
 import '../dados/repositorio.dart';
+import '../dominio/exportacao.dart';
 import 'comum.dart';
 import 'concedentes.dart';
 import 'convenios.dart';
@@ -26,8 +27,12 @@ class Home extends StatefulWidget {
     this.telasImportacao = const {},
     this.painel,
     this.usuario,
+    this.salvarArquivo,
     super.key,
   });
+
+  /// PD08: grava a planilha exportada da lista de convênios.
+  final SalvarArquivo? salvarArquivo;
 
   final Repositorio repo;
   final VoidCallback onSair;
@@ -55,7 +60,8 @@ class _HomeState extends State<Home> {
       'Convênios',
       Icons.description_outlined,
       Icons.description,
-      (_) => ConveniosPage(repo: widget.repo),
+      (_) =>
+          ConveniosPage(repo: widget.repo, salvarArquivo: widget.salvarArquivo),
     ),
     _Aba(
       'Concedentes',

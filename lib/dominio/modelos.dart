@@ -11,34 +11,42 @@ const ufs = [
   'SE', 'SP', 'TO',
 ];
 
-/// RN05: lista oficial do formulário da PROGRAD.
+/// RN05: os 6 tipos pedidos pela Divisão em 05/12/2026 (D29, premissa).
 enum TipoConcedente {
-  ensinoPrivada('ensino_privada', 'Instituição de Ensino Privada'),
-  empresaPrivada('empresa_privada', 'Empresa Privada'),
-  ongOscip('ong_oscip', 'ONGs e OSCIPs'),
-  orgaoPublico(
-    'orgao_publico',
-    'Órgãos dos Governos Federal, Estadual e Municipal',
-  ),
+  privada('privada', 'Instituição Privada'),
+  publica('publica', 'Instituição Pública'),
+  ensino('ensino', 'Instituição de Ensino'),
+  ongOscip('ong_oscip', 'OSCIP/ONG'),
   profissionalLiberal('profissional_liberal', 'Profissional Liberal'),
-  agenteIntegracao('agente_integracao', 'Agente de Integração'),
-  ensinoPublica('ensino_publica', 'Instituições de Ensino Públicas'),
-  microempresa('microempresa', 'Microempresas'),
-  outros('outros', 'Outros');
+  integradora('integradora', 'Integradora');
 
   const TipoConcedente(this.valor, this.rotulo);
   final String valor;
   final String rotulo;
 
-  static TipoConcedente de(String? valor) => values.firstWhere(
-    (t) => t.valor == valor,
-    orElse: () => TipoConcedente.outros,
-  );
+  /// Os 9 tipos antigos (RN05 até 05/12/2026), convertidos na leitura.
+  /// "Outros" e valor desconhecido viram Privada (D29).
+  static const legados = {
+    'empresa_privada': privada,
+    'microempresa': privada,
+    'outros': privada,
+    'orgao_publico': publica,
+    'ensino_privada': ensino,
+    'ensino_publica': ensino,
+    'agente_integracao': integradora,
+  };
+
+  static TipoConcedente de(String? valor) =>
+      values.where((t) => t.valor == valor).firstOrNull ??
+      legados[valor] ??
+      TipoConcedente.privada;
 }
 
 enum Situacao {
   emTramitacao('em_tramitacao', 'Em tramitação'),
-  finalizado('finalizado', 'Finalizado'),
+  comPendencia('com_pendencia', 'Com pendência'),
+  // O valor guardado continua `finalizado`; a Divisão chama de "Concluído" (D31).
+  finalizado('finalizado', 'Concluído'),
   cancelado('cancelado', 'Cancelado');
 
   const Situacao(this.valor, this.rotulo);
@@ -54,6 +62,7 @@ enum Situacao {
 /// RN02: derivada de situação + datas; nunca armazenada.
 enum Vigencia {
   emTramitacao('Em tramitação'),
+  comPendencia('Com pendência'),
   cancelado('Cancelado'),
   aIniciar('A iniciar'),
   vigente('Vigente'),
@@ -87,24 +96,97 @@ enum Origem {
       values.firstWhere((o) => o.valor == valor, orElse: () => concedente);
 }
 
-/// RF02: andamento interno do processo.
+/// RF02: andamento interno do processo. As 15 primeiras são as etapas pedidas
+/// pela Divisão em 05/12/2026 (PD05), na ordem do processo; as [legada]s vêm
+/// da lista anterior e só aparecem em convênios antigos.
 enum TipoEtapa {
   documentacaoRecebida('documentacao_recebida', 'Documentação recebida'),
   analise('analise', 'Análise da documentação'),
+  documentacaoPendencia('documentacao_pendencia', 'Documentação com pendência'),
+  verificarCadastroExterno(
+    'verificar_cadastro_externo',
+    'Verificar cadastro do usuário externo',
+  ),
   termoPreparado('termo_preparado', 'Termo de convênio preparado'),
+  disponivelConcedente(
+    'disponivel_assinatura_concedente',
+    'Disponibilizado para assinatura da concedente',
+  ),
   assinaturaConcedente('assinatura_concedente', 'Assinado pela concedente'),
-  assinaturaProReitor('assinatura_pro_reitor', 'Assinado pelo pró-reitor'),
-  ratificacao('ratificacao', 'Ratificação'),
-  extratoBs('extrato_bs', 'Extrato publicado no Boletim de Serviço'),
-  outra('outra', 'Outra (descrever na observação)');
+  disponivelProReitora(
+    'disponivel_assinatura_pro_reitora',
+    'Disponibilizado para assinatura da Pró-reitora',
+  ),
+  despachoElaborado('despacho_elaborado', 'Despacho elaborado'),
+  despachoChefia(
+    'despacho_assinado_chefia',
+    'Despacho assinado pela chefia da DES',
+  ),
+  despachoProReitora(
+    'despacho_assinado_pro_reitora',
+    'Despacho assinado pela Pró-reitora',
+  ),
+  enviadoCepex('enviado_cepex', 'Enviado para o CEPEX'),
+  extratoElaborado('extrato_elaborado', 'Elaborado Extrato de Publicação'),
+  extratoChefia(
+    'extrato_assinado_chefia',
+    'Extrato de Publicação assinado pela chefia da DES',
+  ),
+  extratoEnviadoBs(
+    'extrato_enviado_bs',
+    'Extrato de Publicação enviado para o Boletim de Serviço',
+  ),
+  assinaturaProReitor(
+    'assinatura_pro_reitor',
+    'Assinado pelo pró-reitor',
+    legada: true,
+  ),
+  ratificacao('ratificacao', 'Ratificação', legada: true),
+  extratoBs(
+    'extrato_bs',
+    'Extrato publicado no Boletim de Serviço',
+    legada: true,
+  ),
+  outra('outra', 'Outra', legada: true);
 
-  const TipoEtapa(this.valor, this.rotulo);
+  const TipoEtapa(this.valor, this.rotulo, {this.legada = false});
   final String valor;
   final String rotulo;
+  final bool legada;
+
+  /// As etapas que podem ser registradas hoje, na ordem do processo.
+  static List<TipoEtapa> get atuais => [
+    for (final e in values)
+      if (!e.legada) e,
+  ];
+
+  /// A etapa que normalmente vem depois desta (para sugerir no registro).
+  TipoEtapa? get seguinte {
+    final lista = atuais;
+    final i = lista.indexOf(this);
+    return i < 0 || i + 1 >= lista.length ? null : lista[i + 1];
+  }
 
   static TipoEtapa de(String? valor) =>
       values.firstWhere((e) => e.valor == valor, orElse: () => outra);
 }
+
+/// Texto em minúsculas e sem acentos, para comparar buscas.
+String paraBusca(String texto) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const para = 'aaaaaeeeeiiiiooooouuuucn';
+  final buf = StringBuffer();
+  for (final ch in texto.trim().toLowerCase().split('')) {
+    final i = de.indexOf(ch);
+    buf.write(i < 0 ? ch : para[i]);
+  }
+  return buf.toString();
+}
+
+/// Formato simples de e-mail (algo@dominio.tld), suficiente para pegar erro
+/// de digitação.
+bool emailValido(String email) =>
+    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
 
 DateTime somarAnos(DateTime data, int anos) {
   final alvo = DateTime(data.year + anos, data.month, data.day);
@@ -177,6 +259,19 @@ class Concedente {
 
   String get documentoFormatado => formatar(documento ?? '');
 
+  /// Busca da concedente digitando (PD07): parte da razão social, do nome
+  /// fantasia ou do CPF/CNPJ, sem diferenciar acentos e maiúsculas.
+  bool corresponde(String termo) {
+    final t = paraBusca(termo);
+    if (t.isEmpty) return true;
+    if (paraBusca(razaoSocial).contains(t) ||
+        paraBusca(nomeFantasia).contains(t)) {
+      return true;
+    }
+    final digitos = normalizar(termo);
+    return digitos.length >= 3 && (documento ?? '').contains(digitos);
+  }
+
   Map<String, dynamic> toMap() => {
     'documento': documento,
     'razao_social': razaoSocial,
@@ -217,6 +312,15 @@ class Convenio {
     this.situacao = Situacao.emTramitacao,
     this.observacoesInternas = '',
     this.finalizadoEm,
+    this.dataAberturaSei,
+    this.emailUsuarioExterno = '',
+    this.emailsAdicionais = const [],
+    this.cursos = const [],
+    this.solicitante = '',
+    this.processoInstituicaoPublica = '',
+    this.numeroInstituicaoPublica = '',
+    this.etapaAtual,
+    this.etapaAtualData,
   });
 
   factory Convenio.fromMap(String id, Map<String, dynamic> m) => Convenio(
@@ -235,7 +339,22 @@ class Convenio {
     situacao: Situacao.de(m['situacao'] as String?),
     observacoesInternas: m['observacoes_internas'] as String? ?? '',
     finalizadoEm: lerData(m['finalizado_em']),
+    dataAberturaSei: lerData(m['data_abertura_sei']),
+    emailUsuarioExterno: m['email_usuario_externo'] as String? ?? '',
+    emailsAdicionais: _textos(m['emails_adicionais']),
+    cursos: _textos(m['cursos']),
+    solicitante: m['solicitante'] as String? ?? '',
+    processoInstituicaoPublica:
+        m['processo_instituicao_publica'] as String? ?? '',
+    numeroInstituicaoPublica: m['numero_instituicao_publica'] as String? ?? '',
+    etapaAtual: m['etapa_atual'] is String
+        ? TipoEtapa.de(m['etapa_atual'] as String)
+        : null,
+    etapaAtualData: lerData(m['etapa_atual_data']),
   );
+
+  static List<String> _textos(Object? v) =>
+      v is List ? [for (final e in v) '$e'] : const [];
 
   final String? id;
   final String concedenteId;
@@ -257,6 +376,30 @@ class Convenio {
   /// Preenchido ao marcar como finalizado; base do tempo de tramitação (MS05).
   final DateTime? finalizadoEm;
 
+  /// Data em que o usuário externo abriu o processo no SEI (PD01).
+  final DateTime? dataAberturaSei;
+
+  /// E-mail de quem abriu o processo no SEI (PD01).
+  final String emailUsuarioExterno;
+
+  /// Outros e-mails de contato da concedente (PD01).
+  final List<String> emailsAdicionais;
+
+  /// Cursos de preferência da concedente, da lista [cursosUff] (PD01, D32).
+  final List<String> cursos;
+
+  /// Quem pediu o convênio, texto livre e interno (PD03, D34).
+  final String solicitante;
+
+  /// Só em convênio com instituição pública (PD02, D30).
+  final String processoInstituicaoPublica;
+  final String numeroInstituicaoPublica;
+
+  /// Cópia da etapa mais recente, para a lista mostrar onde o processo está
+  /// sem ler as etapas de cada convênio (PD06). Gravada junto com a etapa.
+  final TipoEtapa? etapaAtual;
+  final DateTime? etapaAtualData;
+
   Convenio copyWith({
     String? id,
     String? concedenteId,
@@ -274,6 +417,16 @@ class Convenio {
     String? observacoesInternas,
     DateTime? finalizadoEm,
     bool limparFinalizadoEm = false,
+    DateTime? dataAberturaSei,
+    bool limparDataAberturaSei = false,
+    String? emailUsuarioExterno,
+    List<String>? emailsAdicionais,
+    List<String>? cursos,
+    String? solicitante,
+    String? processoInstituicaoPublica,
+    String? numeroInstituicaoPublica,
+    TipoEtapa? etapaAtual,
+    DateTime? etapaAtualData,
   }) => Convenio(
     id: id ?? this.id,
     concedenteId: concedenteId ?? this.concedenteId,
@@ -290,6 +443,19 @@ class Convenio {
     situacao: situacao ?? this.situacao,
     observacoesInternas: observacoesInternas ?? this.observacoesInternas,
     finalizadoEm: limparFinalizadoEm ? null : finalizadoEm ?? this.finalizadoEm,
+    dataAberturaSei: limparDataAberturaSei
+        ? null
+        : dataAberturaSei ?? this.dataAberturaSei,
+    emailUsuarioExterno: emailUsuarioExterno ?? this.emailUsuarioExterno,
+    emailsAdicionais: emailsAdicionais ?? this.emailsAdicionais,
+    cursos: cursos ?? this.cursos,
+    solicitante: solicitante ?? this.solicitante,
+    processoInstituicaoPublica:
+        processoInstituicaoPublica ?? this.processoInstituicaoPublica,
+    numeroInstituicaoPublica:
+        numeroInstituicaoPublica ?? this.numeroInstituicaoPublica,
+    etapaAtual: etapaAtual ?? this.etapaAtual,
+    etapaAtualData: etapaAtualData ?? this.etapaAtualData,
   );
 
   Map<String, dynamic> toMap() => {
@@ -307,6 +473,19 @@ class Convenio {
     'situacao': situacao.valor,
     'observacoes_internas': observacoesInternas,
     'finalizado_em': finalizadoEm == null ? null : dataIso(finalizadoEm!),
+    'data_abertura_sei': dataAberturaSei == null
+        ? null
+        : dataIso(dataAberturaSei!),
+    'email_usuario_externo': emailUsuarioExterno,
+    'emails_adicionais': emailsAdicionais,
+    'cursos': cursos,
+    'solicitante': solicitante,
+    'processo_instituicao_publica': processoInstituicaoPublica,
+    'numero_instituicao_publica': numeroInstituicaoPublica,
+    'etapa_atual': etapaAtual?.valor,
+    'etapa_atual_data': etapaAtualData == null
+        ? null
+        : dataIso(etapaAtualData!),
   };
 
   /// RN02: a vigência é sempre calculada, nunca editada.
@@ -314,6 +493,8 @@ class Convenio {
     switch (situacao) {
       case Situacao.emTramitacao:
         return Vigencia.emTramitacao;
+      case Situacao.comPendencia:
+        return Vigencia.comPendencia;
       case Situacao.cancelado:
         return Vigencia.cancelado;
       case Situacao.finalizado:
@@ -360,17 +541,27 @@ class Convenio {
             'A vigência máxima é de $vigenciaMaximaAnos anos.';
       }
     }
+    final email = emailUsuarioExterno.trim();
+    if (email.isNotEmpty && !emailValido(email)) {
+      erros['email_usuario_externo'] = 'E-mail inválido.';
+    }
+    final invalidos = [
+      for (final e in emailsAdicionais)
+        if (!emailValido(e)) e,
+    ];
+    if (invalidos.isNotEmpty) {
+      erros['emails_adicionais'] = 'E-mail inválido: ${invalidos.join(', ')}.';
+    }
     if (situacao == Situacao.finalizado) {
       if (numero.trim().isEmpty) {
-        erros['numero'] = 'Finalizado exige número e datas de vigência.';
+        erros['numero'] = 'Concluído exige número e datas de vigência.';
       }
       if (ini == null) {
         erros['inicio_vigencia'] =
-            'Finalizado exige número e datas de vigência.';
+            'Concluído exige número e datas de vigência.';
       }
       if (fim == null) {
-        erros['fim_vigencia'] ??=
-            'Finalizado exige número e datas de vigência.';
+        erros['fim_vigencia'] ??= 'Concluído exige número e datas de vigência.';
       }
     }
     return erros;
@@ -412,14 +603,26 @@ class RegistroHistorico {
   final List<String> campos;
 }
 
+/// Cópias gravadas por outros caminhos, que não entram no histórico.
+const _copias = {'concedente_nome', 'etapa_atual', 'etapa_atual_data'};
+
 /// Campos que mudaram entre dois convênios (para o histórico).
 List<String> camposAlterados(Convenio antes, Convenio depois) {
   final a = antes.toMap();
   final d = depois.toMap();
+  String texto(Object? v) => v is List ? v.join('\u0000') : '$v';
   return [
     for (final k in d.keys)
-      if (k != 'concedente_nome' && a[k] != d[k]) k,
+      if (!_copias.contains(k) && texto(a[k]) != texto(d[k])) k,
   ];
+}
+
+/// Atualiza a cópia da etapa atual quando [nova] é a mais recente (PD06).
+/// Na mesma data, vale a que foi registrada por último.
+Convenio comEtapaRegistrada(Convenio c, Etapa nova) {
+  final atual = c.etapaAtualData;
+  if (atual != null && nova.data.isBefore(atual)) return c;
+  return c.copyWith(etapaAtual: nova.tipo, etapaAtualData: soData(nova.data));
 }
 
 /// RF05: faixas do filtro "vence em" (as mesmas antecedências da D3).

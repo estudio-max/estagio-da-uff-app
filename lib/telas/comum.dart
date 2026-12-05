@@ -85,6 +85,7 @@ Color corVigencia(Vigencia v) => switch (v) {
   Vigencia.aIniciar => const Color(0xFF1D4F9F),
   Vigencia.vencido => const Color(0xFFB42318),
   Vigencia.emTramitacao => const Color(0xFF8A5300),
+  Vigencia.comPendencia => const Color(0xFF7A2E8E),
   Vigencia.cancelado => const Color(0xFF4B5563),
 };
 
@@ -94,6 +95,7 @@ Color fundoVigencia(Vigencia v) => switch (v) {
   Vigencia.aIniciar => const Color(0xFFE5EEFB),
   Vigencia.vencido => const Color(0xFFFDECEA),
   Vigencia.emTramitacao => const Color(0xFFFFF3DC),
+  Vigencia.comPendencia => const Color(0xFFF5E8F8),
   Vigencia.cancelado => const Color(0xFFEEF0F3),
 };
 
@@ -103,6 +105,7 @@ Color tomVigencia(Vigencia v) => switch (v) {
   Vigencia.aIniciar => Cores.azul,
   Vigencia.vencido => const Color(0xFFD9534A),
   Vigencia.emTramitacao => const Color(0xFFC98A1B),
+  Vigencia.comPendencia => const Color(0xFF9C4DB5),
   Vigencia.cancelado => const Color(0xFF9AA3B2),
 };
 

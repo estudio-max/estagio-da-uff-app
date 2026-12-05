@@ -12,6 +12,7 @@ import 'dados/firestore_repositorio.dart';
 import 'dados/importacao.dart';
 import 'dados/painel.dart';
 import 'dados/repositorio.dart';
+import 'dominio/exportacao.dart';
 import 'telas/home.dart';
 import 'telas/importacao.dart';
 import 'telas/tema.dart';
@@ -107,6 +108,7 @@ Future<void> main() async {
       onGoogle: _nuvem ? _entrarComGoogle : null,
       sincronizarPapel: _sincronizarPapel,
       painel: FunctionsPainel(_functions),
+      salvarArquivo: _salvarRelatorio,
       telasImportacao: {
         'Planilhas da Divisão (2022 em diante)': (_) => ImportacaoPage(
           fonte: FonteImportacao.planilhas,
@@ -138,6 +140,7 @@ class App extends StatelessWidget {
     this.sincronizarPapel,
     this.telasImportacao = const {},
     this.painel,
+    this.salvarArquivo,
     super.key,
   });
 
@@ -150,6 +153,9 @@ class App extends StatelessWidget {
   final Future<void> Function(User user)? sincronizarPapel;
   final Map<String, WidgetBuilder> telasImportacao;
   final FontePainel? painel;
+
+  /// PD08: grava a planilha exportada; sem ele, o botão não aparece.
+  final SalvarArquivo? salvarArquivo;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -203,6 +209,7 @@ class App extends StatelessWidget {
             onSair: auth.signOut,
             telasImportacao: telasImportacao,
             painel: painel,
+            salvarArquivo: salvarArquivo,
             usuario: user.displayName ?? user.email,
           ),
         );

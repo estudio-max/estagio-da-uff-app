@@ -125,7 +125,7 @@ void main() {
     );
 
     test('documento com máscara é normalizado e validado', () {
-      final c = concedente('11.222.333/0001-81', TipoConcedente.empresaPrivada);
+      final c = concedente('11.222.333/0001-81', TipoConcedente.privada);
       expect(c.documento, '11222333000181');
       expect(c.validar(), isEmpty);
     });
@@ -141,11 +141,11 @@ void main() {
 
     test('documento obrigatório e válido no cadastro', () {
       expect(
-        concedente('', TipoConcedente.outros).validar().keys,
+        concedente('', TipoConcedente.privada).validar().keys,
         contains('documento'),
       );
       expect(
-        concedente('11222333000180', TipoConcedente.outros).validar().keys,
+        concedente('11222333000180', TipoConcedente.privada).validar().keys,
         contains('documento'),
       );
     });
@@ -154,7 +154,7 @@ void main() {
       final c = Concedente(
         razaoSocial: 'Empresa Fictícia Ltda',
         nomeFantasia: 'Fictícia',
-        tipo: TipoConcedente.outros,
+        tipo: TipoConcedente.privada,
         uf: 'RJ',
         cidade: 'Niterói',
       );
@@ -165,7 +165,7 @@ void main() {
       Concedente com(String razao, String fantasia) => Concedente(
         razaoSocial: razao,
         nomeFantasia: fantasia,
-        tipo: TipoConcedente.outros,
+        tipo: TipoConcedente.privada,
         uf: 'RJ',
         cidade: 'Niterói',
       );
@@ -227,4 +227,219 @@ void main() {
       },
     );
   });
+
+  // Pedidos da Divisão de 05/12/2026 (REQUIREMENTS §4.4). Não há referência
+  // no Django: os casos são deste projeto.
+  group('D29: seis tipos de instituição', () {
+    test('a lista tem os 6 tipos pedidos, nesta ordem', () {
+      expect(TipoConcedente.values.map((t) => t.rotulo), [
+        'Instituição Privada',
+        'Instituição Pública',
+        'Instituição de Ensino',
+        'OSCIP/ONG',
+        'Profissional Liberal',
+        'Integradora',
+      ]);
+    });
+
+    test('os 9 tipos antigos são convertidos na leitura', () {
+      const esperado = {
+        'empresa_privada': TipoConcedente.privada,
+        'microempresa': TipoConcedente.privada,
+        'outros': TipoConcedente.privada,
+        'orgao_publico': TipoConcedente.publica,
+        'ensino_privada': TipoConcedente.ensino,
+        'ensino_publica': TipoConcedente.ensino,
+        'ong_oscip': TipoConcedente.ongOscip,
+        'profissional_liberal': TipoConcedente.profissionalLiberal,
+        'agente_integracao': TipoConcedente.integradora,
+      };
+      esperado.forEach((antigo, novo) {
+        expect(TipoConcedente.de(antigo), novo, reason: antigo);
+      });
+      expect(TipoConcedente.de('inventado'), TipoConcedente.privada);
+      expect(TipoConcedente.de(null), TipoConcedente.privada);
+    });
+
+    test('concedente lida com tipo antigo é regravada com o novo', () {
+      final c = Concedente.fromMap('c1', {
+        'documento': '11222333000181',
+        'razao_social': 'Prefeitura Fictícia',
+        'tipo': 'orgao_publico',
+        'uf': 'RJ',
+        'cidade': 'Niterói',
+      });
+      expect(c.toMap()['tipo'], 'publica');
+    });
+  });
+
+  group('D31: situações', () {
+    test('finalizado aparece como Concluído e guarda o mesmo valor', () {
+      expect(Situacao.finalizado.rotulo, 'Concluído');
+      expect(Situacao.finalizado.valor, 'finalizado');
+      expect(Situacao.values.map((s) => s.rotulo), [
+        'Em tramitação',
+        'Com pendência',
+        'Concluído',
+        'Cancelado',
+      ]);
+    });
+
+    test('com pendência tem vigência própria e não vence nem exige número', () {
+      final c = novoConvenio(
+        situacao: Situacao.comPendencia,
+        numero: '',
+        fim: hoje.add(const Duration(days: 10)),
+      );
+      expect(c.vigencia(hoje), Vigencia.comPendencia);
+      expect(c.venceEm(hoje, 30), isFalse);
+      expect(c.validar(), isEmpty);
+      expect(
+        Convenio.fromMap('x', {'situacao': 'com_pendencia'}).situacao,
+        Situacao.comPendencia,
+      );
+    });
+  });
+
+  group('PD05/PD06: etapas', () {
+    test('as 15 etapas pedidas, na ordem do processo', () {
+      expect(TipoEtapa.atuais, hasLength(15));
+      expect(TipoEtapa.atuais.first.rotulo, 'Documentação recebida');
+      expect(
+        TipoEtapa.atuais.last.rotulo,
+        'Extrato de Publicação enviado para o Boletim de Serviço',
+      );
+      expect(TipoEtapa.atuais.any((e) => e.legada), isFalse);
+    });
+
+    test('etapa antiga continua legível, mas não é oferecida', () {
+      expect(TipoEtapa.de('ratificacao'), TipoEtapa.ratificacao);
+      expect(TipoEtapa.ratificacao.legada, isTrue);
+      expect(TipoEtapa.atuais, isNot(contains(TipoEtapa.ratificacao)));
+    });
+
+    test('a etapa seguinte é sugerida; a última não tem seguinte', () {
+      expect(TipoEtapa.documentacaoRecebida.seguinte, TipoEtapa.analise);
+      expect(TipoEtapa.extratoEnviadoBs.seguinte, isNull);
+      expect(TipoEtapa.ratificacao.seguinte, isNull);
+    });
+
+    test('a etapa atual é a de data mais recente', () {
+      var c = novoConvenio(situacao: Situacao.emTramitacao);
+      c = comEtapaRegistrada(
+        c,
+        Etapa(tipo: TipoEtapa.analise, data: DateTime(2026, 9, 10)),
+      );
+      expect(c.etapaAtual, TipoEtapa.analise);
+      // Etapa registrada depois, mas com data anterior: não muda a atual.
+      c = comEtapaRegistrada(
+        c,
+        Etapa(tipo: TipoEtapa.documentacaoRecebida, data: DateTime(2026, 9)),
+      );
+      expect(c.etapaAtual, TipoEtapa.analise);
+      // Mesma data: vale a registrada por último.
+      c = comEtapaRegistrada(
+        c,
+        Etapa(
+          tipo: TipoEtapa.documentacaoPendencia,
+          data: DateTime(2026, 9, 10),
+        ),
+      );
+      expect(c.etapaAtual, TipoEtapa.documentacaoPendencia);
+      expect(c.etapaAtualData, DateTime(2026, 9, 10));
+      expect(c.toMap()['etapa_atual'], 'documentacao_pendencia');
+    });
+
+    test('a cópia da etapa atual não entra no histórico', () {
+      final antes = novoConvenio();
+      final depois = comEtapaRegistrada(
+        antes,
+        Etapa(tipo: TipoEtapa.analise, data: DateTime(2026, 9)),
+      );
+      expect(camposAlterados(antes, depois), isEmpty);
+    });
+  });
+
+  group('PD01-PD03: campos novos do convênio', () {
+    final completo = novoConvenio().copyWith(
+      dataAberturaSei: DateTime(2026, 8, 3),
+      emailUsuarioExterno: 'rh@ficticia.exemplo.test',
+      emailsAdicionais: ['estagio@ficticia.exemplo.test'],
+      cursos: ['Direito (Bacharelado) — Niterói'],
+      solicitante: 'Coordenação de Direito',
+      processoInstituicaoPublica: 'E-12/001/2026',
+      numeroInstituicaoPublica: '045/2026',
+    );
+
+    test('gravados e lidos de volta', () {
+      final lido = Convenio.fromMap('v1', completo.toMap());
+      expect(lido.dataAberturaSei, DateTime(2026, 8, 3));
+      expect(lido.emailUsuarioExterno, 'rh@ficticia.exemplo.test');
+      expect(lido.emailsAdicionais, ['estagio@ficticia.exemplo.test']);
+      expect(lido.cursos, ['Direito (Bacharelado) — Niterói']);
+      expect(lido.solicitante, 'Coordenação de Direito');
+      expect(lido.processoInstituicaoPublica, 'E-12/001/2026');
+      expect(lido.numeroInstituicaoPublica, '045/2026');
+    });
+
+    test('convênio antigo, sem os campos, é lido com valores vazios', () {
+      final lido = Convenio.fromMap(
+        'v1',
+        novoConvenio().toMap()
+          ..remove('cursos')
+          ..remove('emails_adicionais'),
+      );
+      expect(lido.cursos, isEmpty);
+      expect(lido.emailsAdicionais, isEmpty);
+      expect(camposAlterados(lido, lido.copyWith()), isEmpty);
+    });
+
+    test('e-mails com formato inválido são recusados', () {
+      expect(
+        completo.copyWith(emailUsuarioExterno: 'rh@').validar().keys,
+        contains('email_usuario_externo'),
+      );
+      expect(
+        completo
+            .copyWith(emailsAdicionais: ['ok@a.br', 'sem-arroba'])
+            .validar()['emails_adicionais'],
+        contains('sem-arroba'),
+      );
+      expect(completo.validar(), isEmpty);
+    });
+
+    test('mudar a lista de cursos entra no histórico', () {
+      expect(
+        camposAlterados(completo, completo.copyWith(cursos: ['Medicina'])),
+        ['cursos'],
+      );
+      expect(
+        camposAlterados(
+          completo,
+          completo.copyWith(cursos: [...completo.cursos]),
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  test(
+    'PD07: concedente é achada por parte do nome, sem acento, ou do CNPJ',
+    () {
+      const c = Concedente(
+        razaoSocial: 'Associação Ômega de Ensino',
+        nomeFantasia: 'Ômega',
+        documento: '11222333000181',
+        tipo: TipoConcedente.ensino,
+        uf: 'RJ',
+        cidade: 'Niterói',
+      );
+      expect(c.corresponde('assoc'), isTrue);
+      expect(c.corresponde('OMEGA'), isTrue);
+      expect(c.corresponde('ensino'), isTrue);
+      expect(c.corresponde('11.222'), isTrue);
+      expect(c.corresponde('Alfa'), isFalse);
+      expect(c.corresponde(''), isTrue);
+    },
+  );
 }
