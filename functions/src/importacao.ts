@@ -21,14 +21,13 @@ export const UFS = new Set([
   'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO',
 ]);
 
-// D11 (premissa, a confirmar com a PROGRAD): tipo do Drupal -> 9 tipos oficiais (RN05).
-// O Drupal não distingue empresa de microempresa nem ensino de órgão público.
+// D11 e D29 (premissas, a confirmar com a PROGRAD): tipo do Drupal -> 6 tipos (RN05).
 export const MAPA_TIPOS: Record<string, string> = {
-  PRIVADA: 'empresa_privada',
-  PPRIVADA: 'empresa_privada',
-  PÚBLICA: 'orgao_publico',
-  INTEGRADORA: 'agente_integracao',
-  'AGENTE DE INTEGRAÇÃO': 'agente_integracao',
+  PRIVADA: 'privada',
+  PPRIVADA: 'privada',
+  PÚBLICA: 'publica',
+  INTEGRADORA: 'integradora',
+  'AGENTE DE INTEGRAÇÃO': 'integradora',
   'PROFISSIONAL LIBERAL': 'profissional_liberal',
   'ONG/OSCIP': 'ong_oscip',
   OSCIP: 'ong_oscip',
@@ -298,8 +297,10 @@ export function planejarImportacao(
     const grupo: Escrita[] = [];
 
     // --- Concedente ---
-    const tipo = MAPA_TIPOS[r.tipoDrupal.toUpperCase()] ?? 'outros';
-    if (tipo === 'outros') avisos.push(`tipo "${r.tipoDrupal}" sem correspondência; ficou "Outros"`);
+    const tipo = MAPA_TIPOS[r.tipoDrupal.toUpperCase()] ?? 'privada';
+    if (!MAPA_TIPOS[r.tipoDrupal.toUpperCase()]) {
+      avisos.push(`tipo "${r.tipoDrupal}" sem correspondência; ficou "Instituição Privada"`);
+    }
     let uf = MAPA_UF[r.uf] ?? r.uf;
     if (!UFS.has(uf)) {
       avisos.push(`UF "${r.uf}" inválida; ficou em branco`);

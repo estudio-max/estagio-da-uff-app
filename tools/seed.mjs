@@ -55,31 +55,42 @@ const dia = (n) => {
 };
 
 const concedentes = [
-  { id: 'c1', documento: cnpj('112223330001'), razao_social: 'Alfa Tecnologia Fictícia Ltda', nome_fantasia: 'Alfa Tech', tipo: 'empresa_privada', uf: 'RJ', cidade: 'Niterói', ramo_atividade: 'Software', email: 'estagio@alfa.exemplo.test' },
-  { id: 'c2', documento: cnpj('220334440001'), razao_social: 'Instituto Beta de Ensino Fictício', nome_fantasia: 'Instituto Beta', tipo: 'ensino_privada', uf: 'RJ', cidade: 'Rio de Janeiro', ramo_atividade: 'Educação', email: '' },
-  { id: 'c3', documento: cnpj('330445550001'), razao_social: 'Prefeitura Municipal de Gama Fictícia', nome_fantasia: '', tipo: 'orgao_publico', uf: 'RJ', cidade: 'Gama', ramo_atividade: 'Administração pública', email: '' },
+  { id: 'c1', documento: cnpj('112223330001'), razao_social: 'Alfa Tecnologia Fictícia Ltda', nome_fantasia: 'Alfa Tech', tipo: 'privada', uf: 'RJ', cidade: 'Niterói', ramo_atividade: 'Software', email: 'estagio@alfa.exemplo.test' },
+  { id: 'c2', documento: cnpj('220334440001'), razao_social: 'Instituto Beta de Ensino Fictício', nome_fantasia: 'Instituto Beta', tipo: 'ensino', uf: 'RJ', cidade: 'Rio de Janeiro', ramo_atividade: 'Educação', email: '' },
+  { id: 'c3', documento: cnpj('330445550001'), razao_social: 'Prefeitura Municipal de Gama Fictícia', nome_fantasia: '', tipo: 'publica', uf: 'RJ', cidade: 'Gama', ramo_atividade: 'Administração pública', email: '' },
   { id: 'c4', documento: cnpj('440556660001'), razao_social: 'ONG Delta Solidária', nome_fantasia: 'Delta Solidária', tipo: 'ong_oscip', uf: 'SP', cidade: 'São Paulo', ramo_atividade: 'Assistência social', email: '' },
   { id: 'c5', documento: '52998224725', razao_social: 'Marina Exemplo (profissional liberal)', nome_fantasia: '', tipo: 'profissional_liberal', uf: 'RJ', cidade: 'Niterói', ramo_atividade: 'Psicologia', email: '' },
-  { id: 'c6', documento: cnpj('660778880001'), razao_social: 'Agência Épsilon de Integração Ltda', nome_fantasia: 'Épsilon', tipo: 'agente_integracao', uf: 'MG', cidade: 'Belo Horizonte', ramo_atividade: 'Integração de estágios', email: '' },
+  { id: 'c6', documento: cnpj('660778880001'), razao_social: 'Agência Épsilon de Integração Ltda', nome_fantasia: 'Épsilon', tipo: 'integradora', uf: 'MG', cidade: 'Belo Horizonte', ramo_atividade: 'Integração de estágios', email: '' },
 ];
 
-const base = { resolucao_cep: '', resolucao_cep_url: '', objeto: '', minuta: 'padrao_uff', origem: 'concedente', observacoes_internas: '', finalizado_em: null };
+const base = {
+  resolucao_cep: '', resolucao_cep_url: '', objeto: 'Realização de estágio obrigatório e não obrigatório por estudantes da UFF.',
+  minuta: 'padrao_uff', origem: 'concedente', observacoes_internas: '', finalizado_em: null,
+  data_abertura_sei: null, email_usuario_externo: '', emails_adicionais: [], cursos: [], solicitante: '',
+  processo_instituicao_publica: '', numero_instituicao_publica: '',
+};
 const nome = Object.fromEntries(concedentes.map((c) => [c.id, c.nome_fantasia || c.razao_social]));
 
 const convenios = [
-  { id: 'v1', c: 'c1', numero: 'PR-212/2026', processo_sei: '23069.179497/2026-46', situacao: 'finalizado', inicio_vigencia: dia(-120), fim_vigencia: dia(1700), objeto: 'Estágio em desenvolvimento de software.', finalizado_em: dia(-125) },
+  { id: 'v1', c: 'c1', numero: 'PR-212/2026', processo_sei: '23069.179497/2026-46', situacao: 'finalizado', inicio_vigencia: dia(-120), fim_vigencia: dia(1700), objeto: 'Estágio em desenvolvimento de software.', finalizado_em: dia(-125), resolucao_cep: '412/2026', data_abertura_sei: dia(-150), email_usuario_externo: 'rh@alfa.exemplo.test', emails_adicionais: ['estagio@alfa.exemplo.test'], cursos: ['Ciência da Computação (Bacharelado) — Niterói', 'Sistemas de Informação (Bacharelado) — Niterói'], solicitante: 'Coordenação de Ciência da Computação' },
   { id: 'v2', c: 'c2', numero: 'PR-087/2021', processo_sei: '23069.044120/2021-11', situacao: 'finalizado', inicio_vigencia: dia(-1800), fim_vigencia: dia(-60) },
-  { id: 'v3', c: 'c3', numero: 'PR-301/2026', processo_sei: '23069.210033/2026-02', situacao: 'finalizado', inicio_vigencia: dia(45), fim_vigencia: dia(1800), minuta: 'externa', origem: 'uff', finalizado_em: dia(-3) },
-  { id: 'v4', c: 'c4', numero: '', processo_sei: '23069.230001/2026-77', situacao: 'em_tramitacao', inicio_vigencia: null, fim_vigencia: null, observacoes_internas: 'Aguardando a documentação da concedente.' },
+  { id: 'v3', c: 'c3', numero: 'PU-301/2026', processo_sei: '23069.210033/2026-02', situacao: 'finalizado', inicio_vigencia: dia(45), fim_vigencia: dia(1800), minuta: 'externa', origem: 'uff', finalizado_em: dia(-3), processo_instituicao_publica: 'PMG-0457/2026', numero_instituicao_publica: '018/2026', resolucao_cep: '431/2026', cursos: ['Pedagogia (Licenciatura) — Niterói', 'Serviço Social (Bacharelado) — Niterói'] },
+  { id: 'v4', c: 'c4', numero: '', processo_sei: '23069.230001/2026-77', situacao: 'em_tramitacao', inicio_vigencia: null, fim_vigencia: null, observacoes_internas: 'Aguardando a assinatura da concedente.', data_abertura_sei: dia(-20), email_usuario_externo: 'contato@delta.exemplo.test', cursos: ['Serviço Social (Bacharelado) — Campos dos Goytacazes'] },
   { id: 'v5', c: 'c5', numero: 'PR-150/2024', processo_sei: '', situacao: 'finalizado', inicio_vigencia: dia(-600), fim_vigencia: dia(25) },
   { id: 'v6', c: 'c6', numero: 'PR-199/2025', processo_sei: '23069.099911/2025-30', situacao: 'cancelado', inicio_vigencia: null, fim_vigencia: null, observacoes_internas: 'Cancelado: cadastrado em duplicidade.' },
   { id: 'v7', c: 'c1', numero: 'PR-044/2023', processo_sei: '23069.030500/2023-90', situacao: 'finalizado', inicio_vigencia: dia(-900), fim_vigencia: dia(900) },
+  { id: 'v8', c: 'c2', numero: '', processo_sei: '23069.241188/2026-15', situacao: 'com_pendencia', inicio_vigencia: null, fim_vigencia: null, observacoes_internas: 'Falta o contrato social atualizado.', data_abertura_sei: dia(-12), email_usuario_externo: 'secretaria@beta.exemplo.test', solicitante: 'Coordenação de Pedagogia' },
 ];
 
+// PD05: as 15 etapas, na ordem; os concluídos passaram por todas.
 const etapasPadrao = [
-  ['documentacao_recebida', -140], ['analise', -135], ['termo_preparado', -130],
-  ['assinatura_concedente', -128], ['assinatura_pro_reitor', -126], ['extrato_bs', -124],
-];
+  'documentacao_recebida', 'analise', 'documentacao_pendencia', 'verificar_cadastro_externo', 'termo_preparado',
+  'disponivel_assinatura_concedente', 'assinatura_concedente', 'disponivel_assinatura_pro_reitora',
+  'despacho_elaborado', 'despacho_assinado_chefia', 'despacho_assinado_pro_reitora', 'enviado_cepex',
+  'extrato_elaborado', 'extrato_assinado_chefia', 'extrato_enviado_bs',
+].map((etapa, i) => [etapa, -150 + i * 2]);
+// Em andamento: até onde cada um chegou.
+const etapasDe = { v4: etapasPadrao.slice(0, 6), v8: etapasPadrao.slice(0, 3) };
 
 for (const c of concedentes) {
   const { id, ...dados } = c;
@@ -89,11 +100,16 @@ for (const c of concedentes) {
 for (const v of convenios) {
   const { id, c, ...dados } = v;
   const ref = db.collection('convenios').doc(id);
-  await ref.set({ ...base, ...dados, concedente_id: c, concedente_nome: nome[c] });
+  const etapas = etapasDe[id] ?? (v.situacao === 'finalizado' ? etapasPadrao : []);
+  // Cópia da etapa atual (PD06), como o app grava ao registrar uma etapa.
+  const ultima = etapas.at(-1);
+  await ref.set({
+    ...base, ...dados, concedente_id: c, concedente_nome: nome[c],
+    etapa_atual: ultima ? ultima[0] : null, etapa_atual_data: ultima ? dia(ultima[1]) : null,
+  });
   await ref.collection('historico').doc('criado').set({ por: 'divisao-dev', por_nome: 'divisao@exemplo.test', em: FieldValue.serverTimestamp(), acao: 'criado', campos: [] });
-  const etapas = v.id === 'v4' ? etapasPadrao.slice(0, 2) : v.situacao === 'finalizado' ? etapasPadrao : [];
   for (const [i, [etapa, deslocamento]] of etapas.entries()) {
     await ref.collection('etapas').doc('e' + i).set({ etapa, data: dia(deslocamento), observacao: '' });
   }
 }
-console.log('Seed fictício aplicado: 2 usuários, 6 concedentes, 7 convênios.');
+console.log(`Seed fictício aplicado: 2 usuários, ${concedentes.length} concedentes, ${convenios.length} convênios.`);

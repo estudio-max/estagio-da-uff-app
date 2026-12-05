@@ -97,6 +97,7 @@ String textoConfirmacao(ResultadoImportacao r) {
 const _rotulosSituacao = {
   'finalizado': 'Concluídos',
   'em_tramitacao': 'Em tramitação',
+  'com_pendencia': 'Com pendência',
   'cancelado': 'Cancelados',
 };
 

@@ -27,7 +27,7 @@ test('lê só os publicáveis e só os campos públicos', async () => {
     razao_social: 'Empresa Fictícia Ltda',
     nome_fantasia: 'Fictícia',
     documento: '11222333000181',
-    tipo: 'empresa_privada',
+    tipo: 'privada',
     uf: 'RJ',
     cidade: 'Niterói',
     ramo_atividade: 'Serviços',
@@ -36,13 +36,18 @@ test('lê só os publicáveis e só os campos públicos', async () => {
   const base = {
     concedente_id: 'k1',
     concedente_nome: 'Empresa Fictícia Ltda',
-    processo_sei: '23069.000001/2026-00',
+    processo_sei: 'PROCESSO-SEI-INTERNO',
     objeto: 'Estágios.',
+    email_usuario_externo: 'externo-interno@ficticia.example',
+    emails_adicionais: ['adicional-interno@ficticia.example'],
+    cursos: ['CURSO-INTERNO'],
+    solicitante: 'SOLICITANTE-INTERNO',
+    numero_instituicao_publica: '045/2026',
     situacao: 'finalizado',
     inicio_vigencia: '2026-01-01',
     fim_vigencia: '2030-12-31',
     observacoes_internas: 'NOTA-INTERNA-SECRETA',
-    resolucao_cep: 'RESOLUCAO-INTERNA-123',
+    resolucao_cep: '123/2026',
     minuta: 'externa',
   };
   await db.doc('convenios/vigente').set({ ...base, numero: 'PR-1/2026' });
@@ -58,7 +63,8 @@ test('lê só os publicáveis e só os campos públicos', async () => {
   );
   const [c] = publicos;
   assert.deepEqual(Object.keys(c).sort(), [
-    'concedente', 'fim_vigencia', 'id', 'inicio_vigencia', 'numero', 'objeto', 'processo_sei', 'situacao',
+    'concedente', 'fim_vigencia', 'id', 'inicio_vigencia', 'numero', 'numero_instituicao_publica', 'objeto',
+    'processo_instituicao_publica', 'resolucao_cep', 'situacao',
   ]);
   assert.ok(!('email' in c.concedente));
 
@@ -67,7 +73,10 @@ test('lê só os publicáveis e só os campos públicos', async () => {
     const { status, html } = responder(publicos, HOJE, caminho, vazio);
     assert.equal(status, 200);
     assert.ok(html.includes('PR-1/2026'));
-    for (const segredo of ['NOTA-INTERNA', 'contato-interno', 'RESOLUCAO-INTERNA', 'ETAPA-INTERNA', 'Externa']) {
+    for (const segredo of [
+      'NOTA-INTERNA', 'contato-interno', 'ETAPA-INTERNA', 'Externa', 'PROCESSO-SEI-INTERNO',
+      'externo-interno', 'adicional-interno', 'CURSO-INTERNO', 'SOLICITANTE-INTERNO',
+    ]) {
       assert.ok(!html.includes(segredo), segredo);
     }
   }

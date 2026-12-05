@@ -15,7 +15,7 @@ function convenio(campos: Partial<ConvenioPainel> = {}): ConvenioPainel {
     id: `c${seq}`,
     numero: '',
     concedente_nome: 'Fictícia',
-    tipo: 'empresa_privada',
+    tipo: 'privada',
     situacao: 'em_tramitacao',
     inicio_vigencia: null,
     fim_vigencia: null,
@@ -49,20 +49,23 @@ test('contagens por situação, vencimento e tipo', () => {
       finalizado('PR-VENCIDO/2026', -1),
       convenio(), // em tramitação
       convenio({ situacao: 'cancelado' }),
+      convenio({ situacao: 'com_pendencia' }),
     ],
     HOJE,
   );
   assert.deepEqual(r.por_vigencia, {
     em_tramitacao: 1,
+    com_pendencia: 1,
     cancelado: 1,
     a_iniciar: 0,
     vigente: 4,
     vencido: 1,
   });
   assert.deepEqual(r.vencendo, { 30: 1, 90: 2, 180: 3 });
-  assert.equal(r.por_tipo.empresa_privada, 2);
+  assert.equal(r.por_tipo.privada, 2);
   assert.equal(r.por_tipo.ong_oscip, 2);
-  assert.equal(r.por_tipo.microempresa, 0); // todos os tipos aparecem, mesmo zerados
+  assert.equal(r.por_tipo.integradora, 0); // todos os tipos aparecem, mesmo zerados
+  assert.equal(Object.keys(r.por_tipo).length, 6);
 });
 
 test('tempo de tramitação usa a primeira etapa e a janela de um ano', () => {
@@ -120,9 +123,25 @@ test('vigência segue a RN02, igual ao app', () => {
   assert.equal(vigencia({ situacao: 'finalizado', ...datas }, '2027-10-07'), 'vencido');
   assert.equal(vigencia({ situacao: 'cancelado', ...datas }, HOJE), 'cancelado');
   assert.equal(vigencia({ situacao: 'em_tramitacao', ...datas }, HOJE), 'em_tramitacao');
+  assert.equal(vigencia({ situacao: 'com_pendencia', ...datas }, HOJE), 'com_pendencia');
 });
 
-test('tipo desconhecido conta como outros', () => {
-  const r = calcularPainel([finalizado('PR-1/2026', 100, { tipo: '' })], HOJE);
-  assert.equal(r.por_tipo.outros, 1);
+test('D29: tipo antigo é convertido; desconhecido conta como privada', () => {
+  const r = calcularPainel(
+    [
+      finalizado('PR-1/2026', 100, { tipo: '' }),
+      finalizado('PR-2/2026', 100, { tipo: 'microempresa' }),
+      finalizado('PR-3/2026', 100, { tipo: 'orgao_publico' }),
+      finalizado('PR-4/2026', 100, { tipo: 'agente_integracao' }),
+    ],
+    HOJE,
+  );
+  assert.equal(r.por_tipo.privada, 2);
+  assert.equal(r.por_tipo.publica, 1);
+  assert.equal(r.por_tipo.integradora, 1);
+});
+
+test('D31: com pendência entra nos parados', () => {
+  const r = calcularPainel([convenio({ situacao: 'com_pendencia', numero: 'PR-P/2026' })], HOJE);
+  assert.equal(r.parados.length, 1);
 });

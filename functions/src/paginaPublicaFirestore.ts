@@ -10,8 +10,8 @@ const textoOuNulo = (v: unknown): string | null => (typeof v === 'string' && v ?
 
 /**
  * Lê só os convênios finalizados que ainda não venceram (filtro de um campo: dispensa
- * índice composto) e as concedentes deles. Copia **só os campos públicos**: o que é
- * interno (observações, e-mail, Resolução CEP, etapas, histórico) não sai daqui.
+ * índice composto) e as concedentes deles. Copia **só os campos públicos** (D2): o que é
+ * interno (processo SEI, observações, e-mails, cursos, etapas, histórico) não sai daqui.
  */
 export async function carregarPublicos(db: Firestore, hoje: string): Promise<ConvenioPublico[]> {
   const snap = await db.collection('convenios').where('fim_vigencia', '>=', hoje).get();
@@ -31,8 +31,10 @@ export async function carregarPublicos(db: Firestore, hoje: string): Promise<Con
       {
         id: d.id,
         numero: textoOuVazio(d.get('numero')),
-        processo_sei: textoOuVazio(d.get('processo_sei')),
         objeto: textoOuVazio(d.get('objeto')),
+        resolucao_cep: textoOuVazio(d.get('resolucao_cep')),
+        processo_instituicao_publica: textoOuVazio(d.get('processo_instituicao_publica')),
+        numero_instituicao_publica: textoOuVazio(d.get('numero_instituicao_publica')),
         situacao: textoOuVazio(d.get('situacao')),
         inicio_vigencia: textoOuNulo(d.get('inicio_vigencia')),
         fim_vigencia: textoOuNulo(d.get('fim_vigencia')),

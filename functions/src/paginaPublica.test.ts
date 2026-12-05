@@ -22,7 +22,7 @@ function concedente(documento: string | null = '11222333000181', campos: Partial
     razao_social: 'Empresa Fictícia Ltda',
     nome_fantasia: '',
     documento,
-    tipo: 'empresa_privada',
+    tipo: 'privada',
     uf: 'RJ',
     cidade: 'Niterói',
     ramo_atividade: '',
@@ -38,8 +38,10 @@ function convenio(
   return {
     id: `c${proximoId++}`,
     numero,
-    processo_sei: '23069.000001/2026-00',
     objeto: '',
+    resolucao_cep: '',
+    processo_instituicao_publica: '',
+    numero_instituicao_publica: '',
     situacao: 'finalizado',
     inicio_vigencia: somarDias(HOJE, -30),
     fim_vigencia: somarDias(HOJE, 365),
@@ -118,10 +120,12 @@ test('campos internos não vazam na lista nem no detalhe', () => {
   const c = {
     ...convenio(dono),
     observacoes_internas: 'NOTA-INTERNA-SECRETA',
-    resolucao_cep: 'RESOLUCAO-INTERNA-123',
+    // A Resolução CEPEX passou a ser pública e o processo SEI, interno (D2, 05/12/2026).
+    processo_sei: 'PROCESSO-SEI-INTERNO',
+    cursos: ['CURSO-INTERNO'],
   };
   for (const html of [pagina([c]), detalhe([c], c)]) {
-    for (const segredo of ['NOTA-INTERNA', 'contato-interno', 'RESOLUCAO-INTERNA']) {
+    for (const segredo of ['NOTA-INTERNA', 'contato-interno', 'PROCESSO-SEI-INTERNO', 'CURSO-INTERNO']) {
       assert.ok(!html.includes(segredo), segredo);
     }
   }
@@ -213,16 +217,85 @@ test('detalhe mostra os campos públicos', () => {
   const html = detalhe([c], c);
   for (const esperado of [
     'PR-212/2026',
-    '23069.000001/2026-00',
     '11.222.333/0001-81',
-    'Empresa Privada',
+    'Instituição Privada',
     'Serviços de assistência social',
     'Niterói/RJ',
     'A CONCEDENTE oferecerá estágios.',
-    c.inicio_vigencia!.slice(0, 4),
   ]) {
     assert.ok(html.includes(esperado), esperado);
   }
+});
+
+// --- Pedidos da Divisão de 05/12/2026 (REQUIREMENTS §4.4); sem referência no Django ---
+
+test('PP02/PP03/D2: rótulo CNPJ; sem ano e sem processo SEI', () => {
+  const c = convenio(concedente(), 'PR-212/2026');
+  const html = detalhe([c], c);
+  assert.ok(html.includes('<dt>CNPJ</dt><dd>11.222.333/0001-81</dd>'));
+  assert.ok(!html.includes('<dt>Documento</dt>'));
+  assert.ok(!html.includes('<dt>Ano</dt>'));
+  assert.ok(!html.includes('processo SEI') && !html.includes('23069'));
+});
+
+test('D2: o processo SEI não é buscável na página', () => {
+  const c = { ...convenio(concedente(), 'PR-1/2026'), processo_sei: '23069.000001/2026-00' } as ConvenioPublico;
+  assert.ok(!pagina([c], '/convenios', { q: '23069' }).includes('Empresa Fictícia Ltda'));
+});
+
+test('PP04: o objeto aparece sempre, mesmo sem cadastro', () => {
+  const c = convenio(concedente());
+  const html = detalhe([c], c);
+  assert.ok(html.includes('Objeto do convênio'));
+  assert.ok(html.includes('Não informado.'));
+});
+
+test('D2: a Resolução CEPEX aparece quando cadastrada', () => {
+  const c = convenio(concedente(), 'PR-1/2026', { resolucao_cep: '123/2026' });
+  const html = detalhe([c], c);
+  assert.ok(html.includes('<dt>Nº da Resolução CEPEX</dt><dd>123/2026</dd>'));
+});
+
+test('PP05: instituição pública mostra o nº do convênio e do processo lá', () => {
+  const c = convenio(concedente('11222333000181', { tipo: 'publica' }), 'PU-7/2026', {
+    numero_instituicao_publica: '045/2026',
+    processo_instituicao_publica: 'E-12/001/2026',
+  });
+  const lista = pagina([c]);
+  assert.ok(lista.includes('Nº na instituição pública: 045/2026'));
+  const html = detalhe([c], c);
+  assert.ok(html.includes('<dt>Nº do convênio na instituição pública</dt><dd>045/2026</dd>'));
+  assert.ok(html.includes('<dt>Nº do processo na instituição pública</dt><dd>E-12/001/2026</dd>'));
+  assert.ok(html.includes('Instituição Pública'));
+  // O nº de lá também é buscável.
+  assert.ok(pagina([c], '/convenios', { q: '045/2026' }).includes('PU-7/2026'));
+});
+
+test('PP06/D29: seis tipos no filtro; tipo antigo é convertido', () => {
+  const antigo = convenio(concedente('11222333000181', { razao_social: 'Prefeitura Antiga', tipo: 'orgao_publico' }));
+  const novo = convenio(concedente('12ABC34501DE35', { razao_social: 'Agência Nova', tipo: 'agente_integracao' }), 'PR-2/2026');
+  const html = pagina([antigo, novo]);
+  for (const rotulo of ['Instituição Privada', 'Instituição Pública', 'Instituição de Ensino', 'OSCIP/ONG', 'Profissional Liberal', 'Integradora']) {
+    assert.ok(html.includes(`>${rotulo}</option>`), rotulo);
+  }
+  assert.ok(!html.includes('Microempresas') && !html.includes('>Outros<'));
+  const publicas = pagina([antigo, novo], '/convenios', { tipo: 'publica' });
+  assert.ok(publicas.includes('Prefeitura Antiga') && !publicas.includes('Agência Nova'));
+  assert.ok(pagina([antigo, novo], '/convenios', { tipo: 'integradora' }).includes('Agência Nova'));
+});
+
+test('PP07: filtro por cidade, com as cidades da UF escolhida', () => {
+  const todos = [
+    convenio(concedente('11222333000181', { razao_social: 'Alfa', cidade: 'Niterói', uf: 'RJ' })),
+    convenio(concedente('12ABC34501DE35', { razao_social: 'Beta', cidade: 'Gama', uf: 'RJ' }), 'PR-2/2026'),
+    convenio(concedente(null, { razao_social: 'Gama Paulista', cidade: 'Campinas', uf: 'SP' }), 'PR-3/2026'),
+  ];
+  const html = pagina(todos, '/convenios', { cidade: 'niterói' });
+  assert.ok(html.includes('Alfa') && !html.includes('>Beta<') && !html.includes('Gama Paulista'));
+  assert.ok(html.includes('1 convênio encontrado'));
+  const soRj = pagina(todos, '/convenios', { uf: 'RJ' });
+  assert.ok(soRj.includes('<option value="Gama">') && !soRj.includes('<option value="Campinas">'));
+  assert.ok(pagina(todos).includes('<option value="Campinas">'));
 });
 
 test('razão social sempre, nome fantasia abaixo dela quando houver', () => {
