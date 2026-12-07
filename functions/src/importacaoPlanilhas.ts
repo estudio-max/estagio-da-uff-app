@@ -91,9 +91,11 @@ export function tipoConcedente(l: LinhaPlanilha): string | null {
   if (!t) return null;
   if (/INTEGRA/.test(t)) return 'integradora';
   if (/PROFISSIONAL LIBERAL/.test(t)) return 'profissional_liberal';
-  if (/SOCIEDADE CIVIL|^ONG\b|OSCIP|ASSOCIACAO/.test(t)) return 'ong_oscip';
+  if (/SOCIEDADE CIVIL|^ONG\b|OSCIP|ASSOCIACAO/.test(t)) return 'outros';
   if (/ENSINO/.test(t)) return 'ensino';
-  if (/^MEI$|MICROEMPRESA|^PRI+VAD[AO]$|EMPRESA PRIVADA|SOCIEDADE (?:UNIPESSOAL|EMPRESARIA)/.test(t)) return 'privada';
+  if (/^MEI$/.test(t)) return 'mei';
+  if (/^OUTROS?$/.test(t)) return 'outros';
+  if (/MICROEMPRESA|^PRI+VAD[AO]$|EMPRESA PRIVADA|SOCIEDADE (?:UNIPESSOAL|EMPRESARIA)/.test(t)) return 'privada';
   return null;
 }
 
@@ -325,8 +327,9 @@ export function planejarImportacaoPlanilhas(
       uf = '';
     }
     const reconhecido = tipoConcedente(l);
-    const tipo = reconhecido ?? 'privada';
-    if (!reconhecido && l.tipo) avisos.push(`tipo "${l.tipo}" sem correspondência; ficou "Instituição Privada"`);
+    // Sem tipo (planilha de privados), Privada; texto que não se reconhece, Outros (D29).
+    const tipo = reconhecido ?? (l.tipo ? 'outros' : 'privada');
+    if (!reconhecido && l.tipo) avisos.push(`tipo "${l.tipo}" sem correspondência; ficou "Outros"`);
     // Só o que veio preenchido: a planilha em branco não apaga o que já existe.
     const dadosConcedente: Dados = Object.fromEntries(
       Object.entries({

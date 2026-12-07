@@ -39,7 +39,7 @@ function finalizado(numero: string, venceEm: number, campos: Partial<ConvenioPai
 }
 
 test('contagens por situação, vencimento e tipo', () => {
-  const ong = { tipo: 'ong_oscip' };
+  const ong = { tipo: 'ong_oscip' }; // legado: conta como Outros (D29)
   const r = calcularPainel(
     [
       finalizado('PR-20D/2026', 20),
@@ -63,9 +63,11 @@ test('contagens por situação, vencimento e tipo', () => {
   });
   assert.deepEqual(r.vencendo, { 30: 1, 90: 2, 180: 3 });
   assert.equal(r.por_tipo.privada, 2);
-  assert.equal(r.por_tipo.ong_oscip, 2);
+  assert.equal(r.por_tipo.outros, 2);
+  assert.equal(r.por_tipo.ong_oscip, undefined);
+  assert.equal(r.por_tipo.mei, 0);
   assert.equal(r.por_tipo.integradora, 0); // todos os tipos aparecem, mesmo zerados
-  assert.equal(Object.keys(r.por_tipo).length, 6);
+  assert.equal(Object.keys(r.por_tipo).length, 7);
 });
 
 test('tempo de tramitação usa a primeira etapa e a janela de um ano', () => {
@@ -126,7 +128,7 @@ test('vigência segue a RN02, igual ao app', () => {
   assert.equal(vigencia({ situacao: 'com_pendencia', ...datas }, HOJE), 'com_pendencia');
 });
 
-test('D29: tipo antigo é convertido; desconhecido conta como privada', () => {
+test('D29: tipo antigo é convertido; desconhecido conta como Outros', () => {
   const r = calcularPainel(
     [
       finalizado('PR-1/2026', 100, { tipo: '' }),
@@ -136,7 +138,8 @@ test('D29: tipo antigo é convertido; desconhecido conta como privada', () => {
     ],
     HOJE,
   );
-  assert.equal(r.por_tipo.privada, 2);
+  assert.equal(r.por_tipo.privada, 1); // microempresa
+  assert.equal(r.por_tipo.outros, 1); // vazio
   assert.equal(r.por_tipo.publica, 1);
   assert.equal(r.por_tipo.integradora, 1);
 });

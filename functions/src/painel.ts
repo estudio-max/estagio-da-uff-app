@@ -21,7 +21,7 @@ export interface ConvenioPainel {
   id: string;
   numero: string;
   concedente_nome: string;
-  /** Tipo da concedente (RN05); o tipo antigo é convertido, o desconhecido conta como privada (D29). */
+  /** Tipo da concedente (RN05); o tipo antigo é convertido, o desconhecido conta como Outros (D29). */
   tipo: string;
   situacao: string;
   inicio_vigencia: string | null;

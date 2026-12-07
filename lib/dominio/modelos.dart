@@ -11,35 +11,36 @@ const ufs = [
   'SE', 'SP', 'TO',
 ];
 
-/// RN05: os 6 tipos pedidos pela Divisão em 05/12/2026 (D29, premissa).
+/// RN05: os 7 tipos da Divisão (D29, lista final de 07/12/2026).
 enum TipoConcedente {
   privada('privada', 'Instituição Privada'),
   publica('publica', 'Instituição Pública'),
   ensino('ensino', 'Instituição de Ensino'),
-  ongOscip('ong_oscip', 'OSCIP/ONG'),
   profissionalLiberal('profissional_liberal', 'Profissional Liberal'),
-  integradora('integradora', 'Integradora');
+  integradora('integradora', 'Integradora'),
+  mei('mei', 'MEI'),
+  outros('outros', 'Outros');
 
   const TipoConcedente(this.valor, this.rotulo);
   final String valor;
   final String rotulo;
 
-  /// Os 9 tipos antigos (RN05 até 05/12/2026), convertidos na leitura.
-  /// "Outros" e valor desconhecido viram Privada (D29).
+  /// Os tipos antigos (RN05 até 05/12/2026), convertidos na leitura (D29,
+  /// respondida em 07/12/2026). ONG/OSCIP e valor desconhecido viram Outros.
   static const legados = {
     'empresa_privada': privada,
     'microempresa': privada,
-    'outros': privada,
     'orgao_publico': publica,
     'ensino_privada': ensino,
     'ensino_publica': ensino,
     'agente_integracao': integradora,
+    'ong_oscip': outros,
   };
 
   static TipoConcedente de(String? valor) =>
       values.where((t) => t.valor == valor).firstOrNull ??
       legados[valor] ??
-      TipoConcedente.privada;
+      TipoConcedente.outros;
 }
 
 enum Situacao {
@@ -96,11 +97,13 @@ enum Origem {
       values.firstWhere((o) => o.valor == valor, orElse: () => concedente);
 }
 
-/// RF02: andamento interno do processo. As 15 primeiras são as etapas pedidas
-/// pela Divisão em 05/12/2026 (PD05), na ordem do processo; as [legada]s vêm
-/// da lista anterior e só aparecem em convênios antigos.
+/// RF02: andamento interno do processo. As etapas de cada percurso, na ordem
+/// enviada pela Divisão em 07/12/2026 (PD05, D33), estão em [privado] e
+/// [publico]; as [legada]s vêm da lista anterior e só aparecem em convênios
+/// antigos.
 enum TipoEtapa {
   documentacaoRecebida('documentacao_recebida', 'Documentação recebida'),
+  documentacaoIncluida('documentacao_incluida', 'Documentação incluída'),
   analise('analise', 'Análise da documentação'),
   documentacaoPendencia('documentacao_pendencia', 'Documentação com pendência'),
   verificarCadastroExterno(
@@ -136,11 +139,8 @@ enum TipoEtapa {
     'extrato_enviado_bs',
     'Extrato de Publicação enviado para o Boletim de Serviço',
   ),
-  assinaturaProReitor(
-    'assinatura_pro_reitor',
-    'Assinado pelo pró-reitor',
-    legada: true,
-  ),
+  // Mesmo valor da etapa antiga "Assinado pelo pró-reitor".
+  assinaturaProReitor('assinatura_pro_reitor', 'Assinado pela Pró-reitora'),
   ratificacao('ratificacao', 'Ratificação', legada: true),
   extratoBs(
     'extrato_bs',
@@ -154,15 +154,40 @@ enum TipoEtapa {
   final String rotulo;
   final bool legada;
 
-  /// As etapas que podem ser registradas hoje, na ordem do processo.
-  static List<TipoEtapa> get atuais => [
-    for (final e in values)
-      if (!e.legada) e,
+  /// Etapas comuns aos dois percursos, depois da entrada da documentação.
+  static const _comuns = [
+    analise,
+    documentacaoPendencia,
+    verificarCadastroExterno,
+    termoPreparado,
+    disponivelConcedente,
+    assinaturaConcedente,
+    disponivelProReitora,
+    assinaturaProReitor,
+    despachoElaborado,
+    despachoChefia,
+    despachoProReitora,
+    enviadoCepex,
+    extratoElaborado,
+    extratoChefia,
+    extratoEnviadoBs,
   ];
 
-  /// A etapa que normalmente vem depois desta (para sugerir no registro).
-  TipoEtapa? get seguinte {
-    final lista = atuais;
+  /// Percurso dos convênios privados (a concedente peticiona no SEI).
+  static const privado = [documentacaoRecebida, ..._comuns];
+
+  /// Percurso dos convênios com instituição pública: o mesmo, mas começa com a
+  /// documentação incluída pela Divisão.
+  static const publico = [documentacaoIncluida, ..._comuns];
+
+  /// As etapas do percurso da concedente (D33: Instituição Pública segue o
+  /// percurso público; os demais tipos, o privado).
+  static List<TipoEtapa> para(TipoConcedente? tipo) =>
+      tipo == TipoConcedente.publica ? publico : privado;
+
+  /// A etapa que normalmente vem depois desta na [lista] (para sugerir no
+  /// registro).
+  TipoEtapa? seguinteEm(List<TipoEtapa> lista) {
     final i = lista.indexOf(this);
     return i < 0 || i + 1 >= lista.length ? null : lista[i + 1];
   }

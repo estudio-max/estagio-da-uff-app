@@ -58,9 +58,10 @@ const concedentes = [
   { id: 'c1', documento: cnpj('112223330001'), razao_social: 'Alfa Tecnologia Fictícia Ltda', nome_fantasia: 'Alfa Tech', tipo: 'privada', uf: 'RJ', cidade: 'Niterói', ramo_atividade: 'Software', email: 'estagio@alfa.exemplo.test' },
   { id: 'c2', documento: cnpj('220334440001'), razao_social: 'Instituto Beta de Ensino Fictício', nome_fantasia: 'Instituto Beta', tipo: 'ensino', uf: 'RJ', cidade: 'Rio de Janeiro', ramo_atividade: 'Educação', email: '' },
   { id: 'c3', documento: cnpj('330445550001'), razao_social: 'Prefeitura Municipal de Gama Fictícia', nome_fantasia: '', tipo: 'publica', uf: 'RJ', cidade: 'Gama', ramo_atividade: 'Administração pública', email: '' },
-  { id: 'c4', documento: cnpj('440556660001'), razao_social: 'ONG Delta Solidária', nome_fantasia: 'Delta Solidária', tipo: 'ong_oscip', uf: 'SP', cidade: 'São Paulo', ramo_atividade: 'Assistência social', email: '' },
+  { id: 'c4', documento: cnpj('440556660001'), razao_social: 'ONG Delta Solidária', nome_fantasia: 'Delta Solidária', tipo: 'outros', uf: 'SP', cidade: 'São Paulo', ramo_atividade: 'Assistência social', email: '' },
   { id: 'c5', documento: '52998224725', razao_social: 'Marina Exemplo (profissional liberal)', nome_fantasia: '', tipo: 'profissional_liberal', uf: 'RJ', cidade: 'Niterói', ramo_atividade: 'Psicologia', email: '' },
   { id: 'c6', documento: cnpj('660778880001'), razao_social: 'Agência Épsilon de Integração Ltda', nome_fantasia: 'Épsilon', tipo: 'integradora', uf: 'MG', cidade: 'Belo Horizonte', ramo_atividade: 'Integração de estágios', email: '' },
+  { id: 'c7', documento: cnpj('770889990001'), razao_social: 'Zeta Consultoria Fictícia MEI', nome_fantasia: 'Zeta Consultoria', tipo: 'mei', uf: 'RJ', cidade: 'Niterói', ramo_atividade: 'Consultoria administrativa', email: '' },
 ];
 
 const base = {
@@ -79,18 +80,26 @@ const convenios = [
   { id: 'v5', c: 'c5', numero: 'PR-150/2024', processo_sei: '', situacao: 'finalizado', inicio_vigencia: dia(-600), fim_vigencia: dia(25) },
   { id: 'v6', c: 'c6', numero: 'PR-199/2025', processo_sei: '23069.099911/2025-30', situacao: 'cancelado', inicio_vigencia: null, fim_vigencia: null, observacoes_internas: 'Cancelado: cadastrado em duplicidade.' },
   { id: 'v7', c: 'c1', numero: 'PR-044/2023', processo_sei: '23069.030500/2023-90', situacao: 'finalizado', inicio_vigencia: dia(-900), fim_vigencia: dia(900) },
+  { id: 'v9', c: 'c7', numero: 'PR-031/2026', processo_sei: '23069.150210/2026-08', situacao: 'finalizado', inicio_vigencia: dia(-30), fim_vigencia: dia(1795) },
   { id: 'v8', c: 'c2', numero: '', processo_sei: '23069.241188/2026-15', situacao: 'com_pendencia', inicio_vigencia: null, fim_vigencia: null, observacoes_internas: 'Falta o contrato social atualizado.', data_abertura_sei: dia(-12), email_usuario_externo: 'secretaria@beta.exemplo.test', solicitante: 'Coordenação de Pedagogia' },
 ];
 
-// PD05: as 15 etapas, na ordem; os concluídos passaram por todas.
-const etapasPadrao = [
-  'documentacao_recebida', 'analise', 'documentacao_pendencia', 'verificar_cadastro_externo', 'termo_preparado',
+// PD05/D33: as 16 etapas de cada percurso, na ordem; os concluídos passaram por todas.
+// Instituição Pública começa com a documentação incluída; os demais tipos, com a recebida.
+const comuns = [
+  'analise', 'documentacao_pendencia', 'verificar_cadastro_externo', 'termo_preparado',
   'disponivel_assinatura_concedente', 'assinatura_concedente', 'disponivel_assinatura_pro_reitora',
-  'despacho_elaborado', 'despacho_assinado_chefia', 'despacho_assinado_pro_reitora', 'enviado_cepex',
-  'extrato_elaborado', 'extrato_assinado_chefia', 'extrato_enviado_bs',
-].map((etapa, i) => [etapa, -150 + i * 2]);
+  'assinatura_pro_reitor', 'despacho_elaborado', 'despacho_assinado_chefia', 'despacho_assinado_pro_reitora',
+  'enviado_cepex', 'extrato_elaborado', 'extrato_assinado_chefia', 'extrato_enviado_bs',
+];
+const comDatas = (lista) => lista.map((etapa, i) => [etapa, -150 + i * 2]);
+const percurso = {
+  privado: comDatas(['documentacao_recebida', ...comuns]),
+  publico: comDatas(['documentacao_incluida', ...comuns]),
+};
+const tipoDe = Object.fromEntries(concedentes.map((c) => [c.id, c.tipo]));
 // Em andamento: até onde cada um chegou.
-const etapasDe = { v4: etapasPadrao.slice(0, 6), v8: etapasPadrao.slice(0, 3) };
+const etapasDe = { v4: percurso.privado.slice(0, 6), v8: percurso.privado.slice(0, 3) };
 
 for (const c of concedentes) {
   const { id, ...dados } = c;
@@ -100,6 +109,7 @@ for (const c of concedentes) {
 for (const v of convenios) {
   const { id, c, ...dados } = v;
   const ref = db.collection('convenios').doc(id);
+  const etapasPadrao = tipoDe[c] === 'publica' ? percurso.publico : percurso.privado;
   const etapas = etapasDe[id] ?? (v.situacao === 'finalizado' ? etapasPadrao : []);
   // Cópia da etapa atual (PD06), como o app grava ao registrar uma etapa.
   const ultima = etapas.at(-1);

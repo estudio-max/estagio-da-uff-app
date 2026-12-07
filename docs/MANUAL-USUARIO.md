@@ -79,7 +79,7 @@ Para voltar à lista, use a seta no canto superior esquerdo.
    - **CPF ou CNPJ:** pode digitar com ou sem pontos e traços. Profissional liberal (pessoa física) usa o CPF.
    - **Razão social / nome:** o nome oficial.
    - **Nome fantasia:** o nome pelo qual ela é conhecida (opcional). Se existir, aparece nas listas e no convênio logo abaixo da razão social.
-   - **Tipo:** escolha o que melhor descreve: Instituição Privada, Instituição Pública, Instituição de Ensino, OSCIP/ONG, Profissional Liberal ou Integradora.
+   - **Tipo:** escolha o que melhor descreve: Instituição Privada, Instituição Pública, Instituição de Ensino, Profissional Liberal, Integradora, MEI ou Outros. As concedentes cadastradas antes como OSCIP/ONG aparecem como Outros.
    - **UF** e **Cidade.**
    - **Ramo de atividade** e **E-mail** (opcionais).
 3. Toque em **Salvar**.
@@ -96,7 +96,7 @@ Para **corrigir** os dados de uma concedente, toque nela na lista, altere e salv
    - **Nº do convênio** (exemplo: `PR-212/2026`).
    - **Solicitante** (quem pediu o convênio).
    - **Nº do processo SEI**, a **data de abertura no SEI**, o **e-mail do usuário que abriu o processo no SEI** e **outros e-mails** de contato (toque em **Adicionar e-mail**).
-   - **Cursos de preferência:** toque em **Escolher cursos**, procure pelo nome do curso ou da cidade e marque quantos quiser.
+   - **Cursos de preferência:** toque em **Escolher cursos**, procure pelo nome do curso ou da cidade e marque quantos quiser. Se a concedente for **Instituição Pública**, os cursos também saem na página pública; nos demais tipos, ficam só no app.
    - Se a concedente for **Instituição Pública**, aparecem também o **nº do processo** e o **nº do convênio na instituição pública**; os dois saem na página pública.
    - **Situação:** *Em tramitação* enquanto estiver sendo preparado; *Com pendência* quando estiver parado à espera de algo; *Concluído* quando estiver assinado e concluído; *Cancelado* se for desfeito.
    - **Início** e **fim da vigência:** toque no campo e escolha no calendário.
@@ -131,7 +131,7 @@ Tudo o que você mudar fica registrado no histórico.
 Cada vez que o processo avança, registre a etapa:
 
 1. Abra o convênio e, em **Andamento do processo**, toque em **Registrar etapa**.
-2. Escolha a **etapa**. A lista tem as 15 etapas do processo, de *Documentação recebida* a *Extrato de Publicação enviado para o Boletim de Serviço*, e já vem com a seguinte à última registrada.
+2. Escolha a **etapa**. A lista tem as 16 etapas do processo, até *Extrato de Publicação enviado para o Boletim de Serviço*, e já vem com a seguinte à última registrada. A primeira etapa depende do tipo da concedente: *Documentação incluída* quando ela é **Instituição Pública**, e *Documentação recebida* nos demais tipos.
 3. Confira a **data** (já vem com a de hoje; toque para mudar).
 4. Se quiser, escreva uma **observação.**
 5. Toque em **Registrar.**

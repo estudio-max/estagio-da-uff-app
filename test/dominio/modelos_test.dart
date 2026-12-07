@@ -230,35 +230,37 @@ void main() {
 
   // Pedidos da Divisão de 05/12/2026 (REQUIREMENTS §4.4). Não há referência
   // no Django: os casos são deste projeto.
-  group('D29: seis tipos de instituição', () {
-    test('a lista tem os 6 tipos pedidos, nesta ordem', () {
+  group('D29: sete tipos de instituição', () {
+    test('a lista tem os 7 tipos definidos pela Divisão, nesta ordem', () {
       expect(TipoConcedente.values.map((t) => t.rotulo), [
         'Instituição Privada',
         'Instituição Pública',
         'Instituição de Ensino',
-        'OSCIP/ONG',
         'Profissional Liberal',
         'Integradora',
+        'MEI',
+        'Outros',
       ]);
     });
 
-    test('os 9 tipos antigos são convertidos na leitura', () {
+    test('os tipos antigos são convertidos na leitura', () {
       const esperado = {
         'empresa_privada': TipoConcedente.privada,
         'microempresa': TipoConcedente.privada,
-        'outros': TipoConcedente.privada,
+        'outros': TipoConcedente.outros,
         'orgao_publico': TipoConcedente.publica,
         'ensino_privada': TipoConcedente.ensino,
         'ensino_publica': TipoConcedente.ensino,
-        'ong_oscip': TipoConcedente.ongOscip,
+        'ong_oscip': TipoConcedente.outros,
         'profissional_liberal': TipoConcedente.profissionalLiberal,
         'agente_integracao': TipoConcedente.integradora,
       };
       esperado.forEach((antigo, novo) {
         expect(TipoConcedente.de(antigo), novo, reason: antigo);
       });
-      expect(TipoConcedente.de('inventado'), TipoConcedente.privada);
-      expect(TipoConcedente.de(null), TipoConcedente.privada);
+      expect(TipoConcedente.de('mei'), TipoConcedente.mei);
+      expect(TipoConcedente.de('inventado'), TipoConcedente.outros);
+      expect(TipoConcedente.de(null), TipoConcedente.outros);
     });
 
     test('concedente lida com tipo antigo é regravada com o novo', () {
@@ -301,28 +303,81 @@ void main() {
     });
   });
 
-  group('PD05/PD06: etapas', () {
-    test('as 15 etapas pedidas, na ordem do processo', () {
-      expect(TipoEtapa.atuais, hasLength(15));
-      expect(TipoEtapa.atuais.first.rotulo, 'Documentação recebida');
-      expect(
-        TipoEtapa.atuais.last.rotulo,
+  group('PD05/PD06/D33: etapas', () {
+    const privado = TipoEtapa.privado;
+    const publico = TipoEtapa.publico;
+
+    test('percurso privado: as 16 etapas enviadas em 07/12/2026', () {
+      expect(privado.map((e) => e.rotulo), [
+        'Documentação recebida',
+        'Análise da documentação',
+        'Documentação com pendência',
+        'Verificar cadastro do usuário externo',
+        'Termo de convênio preparado',
+        'Disponibilizado para assinatura da concedente',
+        'Assinado pela concedente',
+        'Disponibilizado para assinatura da Pró-reitora',
+        'Assinado pela Pró-reitora',
+        'Despacho elaborado',
+        'Despacho assinado pela chefia da DES',
+        'Despacho assinado pela Pró-reitora',
+        'Enviado para o CEPEX',
+        'Elaborado Extrato de Publicação',
+        'Extrato de Publicação assinado pela chefia da DES',
         'Extrato de Publicação enviado para o Boletim de Serviço',
+      ]);
+      expect(privado.any((e) => e.legada), isFalse);
+    });
+
+    test('percurso público: igual, mas começa com documentação incluída', () {
+      expect(publico, hasLength(16));
+      expect(publico.first.rotulo, 'Documentação incluída');
+      expect(publico.skip(1), privado.skip(1));
+    });
+
+    test(
+      'Instituição Pública segue o percurso público; os demais, o privado',
+      () {
+        expect(TipoEtapa.para(TipoConcedente.publica), publico);
+        for (final t in TipoConcedente.values.where(
+          (t) => t != TipoConcedente.publica,
+        )) {
+          expect(TipoEtapa.para(t), privado, reason: t.rotulo);
+        }
+        expect(TipoEtapa.para(null), privado);
+      },
+    );
+
+    test('"Assinado pela Pró-reitora" lê a etapa antiga do pró-reitor', () {
+      expect(
+        TipoEtapa.de('assinatura_pro_reitor').rotulo,
+        'Assinado pela Pró-reitora',
       );
-      expect(TipoEtapa.atuais.any((e) => e.legada), isFalse);
     });
 
     test('etapa antiga continua legível, mas não é oferecida', () {
       expect(TipoEtapa.de('ratificacao'), TipoEtapa.ratificacao);
       expect(TipoEtapa.ratificacao.legada, isTrue);
-      expect(TipoEtapa.atuais, isNot(contains(TipoEtapa.ratificacao)));
+      expect(privado, isNot(contains(TipoEtapa.ratificacao)));
+      expect(publico, isNot(contains(TipoEtapa.ratificacao)));
     });
 
-    test('a etapa seguinte é sugerida; a última não tem seguinte', () {
-      expect(TipoEtapa.documentacaoRecebida.seguinte, TipoEtapa.analise);
-      expect(TipoEtapa.extratoEnviadoBs.seguinte, isNull);
-      expect(TipoEtapa.ratificacao.seguinte, isNull);
-    });
+    test(
+      'a etapa seguinte é sugerida no percurso; a última não tem seguinte',
+      () {
+        expect(
+          TipoEtapa.disponivelProReitora.seguinteEm(privado),
+          TipoEtapa.assinaturaProReitor,
+        );
+        expect(
+          TipoEtapa.documentacaoIncluida.seguinteEm(publico),
+          TipoEtapa.analise,
+        );
+        expect(TipoEtapa.documentacaoIncluida.seguinteEm(privado), isNull);
+        expect(TipoEtapa.extratoEnviadoBs.seguinteEm(publico), isNull);
+        expect(TipoEtapa.ratificacao.seguinteEm(privado), isNull);
+      },
+    );
 
     test('a etapa atual é a de data mais recente', () {
       var c = novoConvenio(situacao: Situacao.emTramitacao);

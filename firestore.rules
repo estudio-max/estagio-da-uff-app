@@ -44,9 +44,9 @@ service cloud.firestore {
 
     function concedenteValido() {
       let d = request.resource.data;
-      // D29: os 6 tipos pedidos pela Divisão; os 9 antigos só são lidos (o app converte).
-      return d.tipo in ['privada', 'publica', 'ensino', 'ong_oscip', 'profissional_liberal',
-                        'integradora']
+      // D29: os 7 tipos definidos pela Divisão; os antigos só são lidos (o app converte).
+      return d.tipo in ['privada', 'publica', 'ensino', 'profissional_liberal',
+                        'integradora', 'mei', 'outros']
         && d.razao_social is string && d.razao_social != ''
         && d.documento is string && d.documento.size() in [11, 14];
     }
@@ -65,11 +65,14 @@ service cloud.firestore {
       match /etapas/{etapaId} {
         allow read: if divisao();
         allow create, update: if divisao()
-          // PD05: as 15 etapas pedidas pela Divisão; as antigas só são lidas.
-          && request.resource.data.etapa in ['documentacao_recebida', 'analise',
+          // PD05, D33: as etapas dos dois percursos (privado e público); as antigas
+          // só são lidas.
+          && request.resource.data.etapa in ['documentacao_recebida',
+               'documentacao_incluida', 'analise',
                'documentacao_pendencia', 'verificar_cadastro_externo', 'termo_preparado',
                'disponivel_assinatura_concedente', 'assinatura_concedente',
-               'disponivel_assinatura_pro_reitora', 'despacho_elaborado',
+               'disponivel_assinatura_pro_reitora', 'assinatura_pro_reitor',
+               'despacho_elaborado',
                'despacho_assinado_chefia', 'despacho_assinado_pro_reitora', 'enviado_cepex',
                'extrato_elaborado', 'extrato_assinado_chefia', 'extrato_enviado_bs']
           && request.resource.data.data is string;

@@ -683,5 +683,67 @@ void main() {
       );
       expect(find.text('Exportar planilha'), findsNothing);
     });
+
+    testWidgets('D29: o tipo oferece MEI e Outros, sem OSCIP/ONG', (
+      tester,
+    ) async {
+      await abrir(tester, ConcedenteForm(repo: RepositorioEmMemoria()));
+      await tester.tap(
+        find.widgetWithText(DropdownButtonFormField<TipoConcedente>, 'Tipo'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('MEI').last, findsOneWidget);
+      expect(find.text('Outros').last, findsOneWidget);
+      expect(find.textContaining('OSCIP'), findsNothing);
+    });
+
+    Future<void> abrirRegistroDeEtapa(
+      WidgetTester tester,
+      Concedente concedente,
+    ) async {
+      final repo = RepositorioEmMemoria(
+        concedentes: [concedente],
+        convenios: [
+          Convenio(
+            id: 'e',
+            concedenteId: concedente.id!,
+            concedenteNome: concedente.razaoSocial,
+            situacao: Situacao.emTramitacao,
+          ),
+        ],
+      );
+      await abrir(
+        tester,
+        ConvenioDetalhe(repo: repo, id: 'e', agora: () => hoje),
+      );
+      final botao = find.text('Registrar etapa');
+      await tester.scrollUntilVisible(botao, 200);
+      await tester.tap(botao);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'D33: com Instituição Pública, a etapa sugerida é Documentação incluída',
+      (tester) async {
+        await abrirRegistroDeEtapa(tester, prefeitura);
+        expect(find.text('Documentação incluída'), findsOneWidget);
+        expect(find.text('Documentação recebida'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'D33: nos demais tipos, começa em Documentação recebida e tem a '
+      'assinatura da Pró-reitora',
+      (tester) async {
+        await abrirRegistroDeEtapa(tester, empresa);
+        expect(find.text('Documentação recebida'), findsOneWidget);
+        await tester.tap(
+          find.widgetWithText(DropdownButtonFormField<TipoEtapa>, 'Etapa'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Assinado pela Pró-reitora'), findsWidgets);
+        expect(find.text('Documentação incluída'), findsNothing);
+      },
+    );
   });
 }

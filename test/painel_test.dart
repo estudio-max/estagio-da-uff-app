@@ -41,7 +41,7 @@ Map<String, dynamic> resposta({
   'por_tipo': {
     for (final t in TipoConcedente.values) t.valor: 0,
     'privada': 2,
-    'ong_oscip': 2,
+    'outros': 2,
   },
   'tramitacao_media': media,
   'tramitacao_mediana': media,
@@ -79,7 +79,7 @@ void main() {
     );
     expect(i.porVigencia['vigente'], 4);
     expect(i.vencendo, {30: 1, 90: 2, 180: 3});
-    expect(i.porTipo['ong_oscip'], 2);
+    expect(i.porTipo['outros'], 2);
     expect(i.tramitacaoMedia, 50);
     expect(i.parados.single.dias, 110);
   });

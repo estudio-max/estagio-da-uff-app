@@ -51,7 +51,7 @@ class ConvenioDetalhe extends StatelessWidget {
                   builder: (context, restricoes) {
                     final hoje = agora();
                     final principal = [
-                      _Etapas(repo: repo, convenioId: id),
+                      _Etapas(repo: repo, convenioId: id, tipo: k?.tipo),
                       const SizedBox(height: 24),
                       _Dados(c: c),
                     ];
@@ -331,18 +331,25 @@ class _Dados extends StatelessWidget {
 }
 
 class _Etapas extends StatelessWidget {
-  const _Etapas({required this.repo, required this.convenioId});
+  const _Etapas({
+    required this.repo,
+    required this.convenioId,
+    required this.tipo,
+  });
 
   final Repositorio repo;
   final String convenioId;
 
+  /// Tipo da concedente: define o percurso das etapas (D33).
+  final TipoConcedente? tipo;
+
   Future<void> _nova(BuildContext context, List<Etapa> etapas) async {
-    // Sugere a etapa seguinte à última registrada (PD05).
+    // Sugere a etapa seguinte à última registrada, no percurso da concedente
+    // (PD05, D33).
+    final lista = TipoEtapa.para(this.tipo);
     var tipo =
-        etapas.lastOrNull?.tipo.seguinte ??
-        (etapas.isEmpty
-            ? TipoEtapa.documentacaoRecebida
-            : TipoEtapa.atuais.last);
+        etapas.lastOrNull?.tipo.seguinteEm(lista) ??
+        (etapas.isEmpty ? lista.first : lista.last);
     var data = soData(DateTime.now());
     final obs = TextEditingController();
     final etapa = await showDialog<Etapa>(
@@ -360,7 +367,7 @@ class _Etapas extends StatelessWidget {
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Etapa'),
                   items: [
-                    for (final t in TipoEtapa.atuais)
+                    for (final t in lista)
                       DropdownMenuItem(
                         value: t,
                         child: Text(t.rotulo, overflow: TextOverflow.ellipsis),

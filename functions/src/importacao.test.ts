@@ -196,7 +196,7 @@ test('avisa tipo desconhecido, UF inválida e vigência longa', () => {
   assert.ok(motivos.includes('acima de 5 anos'));
   const porDoc = (d: string) => [...estado.concedentes.values()].find((c) => c.documento === d);
   assert.equal(porDoc('12ABC34501DE35')?.uf, 'RJ');
-  assert.equal(porDoc('11222333000181')?.tipo, 'privada');
+  assert.equal(porDoc('11222333000181')?.tipo, 'outros'); // D29: sem correspondência vira Outros
 });
 
 test('relatório CSV abre no Excel e lista rejeitados e avisos', () => {
