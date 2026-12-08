@@ -74,4 +74,42 @@ void main() {
     expect(utf8.decode(bytes.skip(3).toList()), 'Situação\r\n');
     expect(nomeArquivoExportacao(hoje), 'convenios-2026-12-05.csv');
   });
+
+  // PD10: exportação das concedentes (pedido de 08/12/2026).
+  test('concedentes: cabeçalho e uma linha por concedente', () {
+    const pessoa = Concedente(
+      id: 'c2',
+      documento: '52998224725',
+      razaoSocial: 'Marina Exemplo',
+      tipo: TipoConcedente.profissionalLiberal,
+      uf: 'RJ',
+      cidade: 'Niterói',
+      email: 'marina@exemplo.test',
+    );
+    final csv = concedentesCsv(const [empresa, pessoa]);
+    final l = linhas(csv);
+    expect(l.first, [
+      'Razão Social',
+      'Nome Fantasia',
+      'CPF/CNPJ',
+      'Tipo',
+      'Cidade',
+      'UF',
+      'Ramo de atividade',
+      'E-mail',
+    ]);
+    expect(csv, contains('"Empresa Fictícia; Filial ""Centro"""'));
+    expect(csv, contains(';Fictícia;11.222.333/0001-81;Instituição Privada;'));
+    expect(l.last, [
+      'Marina Exemplo',
+      '',
+      '529.982.247-25',
+      'Profissional Liberal',
+      'Niterói',
+      'RJ',
+      '',
+      'marina@exemplo.test',
+    ]);
+    expect(nomeArquivoConcedentes(hoje), 'concedentes-2026-12-05.csv');
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:estagios_uff/auth/login_page.dart';
 import 'package:estagios_uff/dominio/modelos.dart';
 import 'package:estagios_uff/telas/comum.dart';
@@ -679,6 +681,51 @@ void main() {
         tester,
         Scaffold(
           body: ConveniosPage(repo: repo, agora: () => hoje),
+        ),
+      );
+      expect(find.text('Exportar planilha'), findsNothing);
+    });
+
+    testWidgets('PD10: exporta as concedentes da busca para planilha', (
+      tester,
+    ) async {
+      final repo = RepositorioEmMemoria(concedentes: [empresa, prefeitura]);
+      String? nome;
+      List<int>? bytes;
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConcedentesPage(
+            repo: repo,
+            agora: () => hoje,
+            salvarArquivo: (n, b) async {
+              nome = n;
+              bytes = b;
+            },
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'prefeitura');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exportar planilha'));
+      await tester.pumpAndSettle();
+      expect(nome, 'concedentes-2026-10-06.csv');
+      final csv = utf8.decode(bytes!.skip(3).toList());
+      expect(csv, contains('Prefeitura Municipal Fictícia'));
+      expect(csv, contains('Instituição Pública'));
+      expect(csv, isNot(contains('Empresa Fictícia Ltda')));
+      expect(find.text('1 concedente exportada.'), findsOneWidget);
+    });
+
+    testWidgets('PD10: sem onde salvar, as concedentes não têm exportar', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConcedentesPage(
+            repo: RepositorioEmMemoria(concedentes: [empresa]),
+          ),
         ),
       );
       expect(find.text('Exportar planilha'), findsNothing);

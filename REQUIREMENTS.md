@@ -203,6 +203,7 @@ A Divisão testou o protótipo publicado no `estagiosuff` (a tela anexa é de 24
 | PD07 | No formulário de convênio, a concedente é escolhida digitando as primeiras letras do nome. Hoje a lista não filtra pelo que se digita, e vai ficar longa com o cadastro. | RF01 | Implementado em 05/12/2026 (busca por nome, nome fantasia ou CNPJ) |
 | PD08 | Exportar para planilha os dados registrados no sistema (além de importar, RF07). | RF07 | Implementado em 05/12/2026 (CSV que o Excel abre, com o que está filtrado na tela) |
 | PD09 | Aproveitar o e-mail automático que o SEI manda à Divisão quando o usuário externo abre o processo (traz nº do processo, nome completo e e-mail do usuário externo) para preencher o convênio. | D1; integração com SEI está fora do escopo atual (seção 7) | Pendente, Fase 2 ou depois |
+| PD10 | Exportar para planilha também as concedentes, na página das concedentes, como a lista de convênios (PD08). Pedido de 08/12/2026, depois da publicação. | RF07; PD08 | Implementado em 08/12/2026 (CSV que o Excel abre, com as concedentes da busca; colunas na ordem do cadastro: razão social, nome fantasia, CPF/CNPJ, tipo, cidade, UF, ramo de atividade e e-mail) |
 
 **Página pública (`/convenios`)**
 
