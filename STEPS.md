@@ -55,6 +55,8 @@ Mesmos incrementos da versão Django, cada um com os **mesmos casos de teste** p
 4. **1d** — Alertas de vencimento: Function agendada diária (RF05, MS01 parcial). *Feita com a premissa da D3 (Function, filtro e alertas no app, testes); falta SMTP no projeto e as respostas de D3 e D21.*
 5. **1e** — Painel com indicadores e gráficos no app (RF06, MS05 parcial). *Feita com a premissa da D4 (Function `painelConvenios`, tela no app, testes); publicada no `estagiosuff` em 20/11/2026.*
 
+**Pedidos da Divisão sobre o protótipo (05/12/2026, `REQUIREMENTS.md` §4.4):** PD01–PD08 e PP01–PP07 feitos no app, na página pública, no painel e nas importações, com as premissas de D2 e D29–D34 a confirmar com a Divisão. PD09 (e-mail do SEI) fica para a Fase 2. **Em 07/12/2026 a Divisão respondeu à apresentação:** o processo SEI volta à página (só o ano sai), 7 tipos com MEI e Outros (sem OSCIP/ONG), cursos na página para instituição pública e duas listas de 16 etapas, uma por percurso; D30 e D31 confirmadas. Ajustes feitos na mesma branch. D34 (Solicitante) continua aberta. Falta publicar no `estagiosuff`.
+
 - **Critério de conclusão:** os casos de teste da versão Django passam na nova plataforma; homologação com a Divisão; decisão de qual versão vai para produção.
 
 ## Fases 2 e 3

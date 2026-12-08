@@ -216,7 +216,7 @@ void main() {
       await tester.tap(find.text('Simular (não grava)'));
       await tester.pumpAndSettle();
       expect(importador.arquivosRecebidos, hasLength(2));
-      expect(find.text('  Finalizados'), findsOneWidget);
+      expect(find.text('  Concluídos'), findsOneWidget);
       expect(find.text('  Em tramitação'), findsOneWidget);
       expect(find.text('  Cancelados'), findsOneWidget);
     });

@@ -4,28 +4,20 @@
  *
  * Só regras e HTML, sem Firestore (a leitura está em paginaPublicaFirestore.ts).
  * Convênios finalizados vigentes ou a iniciar (estes com selo "A partir de", D18).
- * Campos públicos: os da página atual do site (premissa da D2). Observações internas,
- * e-mail, etapas, histórico, minuta, origem e Resolução CEP nunca entram no modelo.
+ * Campos públicos (D2, respondida pela Divisão em 07/12/2026): nº do convênio, processo
+ * SEI, razão social, nome fantasia, CNPJ, vigência, tipo, cidade/UF, ramo, objeto,
+ * Resolução CEPEX e, na instituição pública, o nº do processo e do convênio lá e os
+ * cursos. O ano não aparece (já há início e término). Observações internas, e-mails,
+ * solicitante, etapas, histórico, minuta e origem nunca entram no modelo.
  */
 import { diasEntre } from './alertas.js';
 import { normalizar } from './documentos.js';
+import { normalizarTipo, rotuloTipo, TIPOS } from './tipos.js';
+
+export { TIPOS } from './tipos.js';
 
 export const POR_PAGINA = 50;
 export const CAMINHO_LISTA = '/convenios';
-
-/** RN05: lista oficial do formulário da PROGRAD (mesma ordem e rótulos do app). */
-export const TIPOS: [string, string][] = [
-  ['ensino_privada', 'Instituição de Ensino Privada'],
-  ['empresa_privada', 'Empresa Privada'],
-  ['ong_oscip', 'ONGs e OSCIPs'],
-  ['orgao_publico', 'Órgãos dos Governos Federal, Estadual e Municipal'],
-  ['profissional_liberal', 'Profissional Liberal'],
-  ['agente_integracao', 'Agente de Integração'],
-  ['ensino_publica', 'Instituições de Ensino Públicas'],
-  ['microempresa', 'Microempresas'],
-  ['outros', 'Outros'],
-];
-const ROTULO_TIPO = new Map(TIPOS);
 
 export const UFS = [
   'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA',
@@ -49,6 +41,13 @@ export interface ConvenioPublico {
   numero: string;
   processo_sei: string;
   objeto: string;
+  /** Nº da Resolução CEPEX que ratificou o convênio. */
+  resolucao_cep: string;
+  /** Só em convênio com instituição pública (PP05, D30). */
+  processo_instituicao_publica: string;
+  numero_instituicao_publica: string;
+  /** Cursos do convênio; só vêm preenchidos na instituição pública (D32). */
+  cursos: string[];
   situacao: string;
   inicio_vigencia: string | null;
   fim_vigencia: string | null;
@@ -89,9 +88,13 @@ export interface Filtros {
   q: string;
   tipo: string;
   uf: string;
+  cidade: string;
 }
 
-/** RF04: busca por nome, nome fantasia, número, processo e CNPJ; filtros por tipo e UF. */
+/**
+ * RF04/PP07: busca por nome, nome fantasia, CNPJ, número e processo SEI; filtros por
+ * tipo, UF e cidade.
+ */
 export function filtrar(convenios: ConvenioPublico[], f: Filtros): ConvenioPublico[] {
   let lista = convenios;
   const busca = f.q.trim();
@@ -104,6 +107,7 @@ export function filtrar(convenios: ConvenioPublico[], f: Filtros): ConvenioPubli
         contem(c.concedente.nome_fantasia, termo) ||
         contem(c.numero, termo) ||
         contem(c.processo_sei, termo) ||
+        contem(c.numero_instituicao_publica, termo) ||
         // Busca por documento só em CNPJ: CPF de pessoa física não é público.
         (documento.length >= 8 &&
           !!c.concedente.documento &&
@@ -111,9 +115,23 @@ export function filtrar(convenios: ConvenioPublico[], f: Filtros): ConvenioPubli
           c.concedente.documento.includes(documento)),
     );
   }
-  if (f.tipo) lista = lista.filter((c) => c.concedente.tipo === f.tipo);
+  if (f.tipo) lista = lista.filter((c) => normalizarTipo(c.concedente.tipo) === f.tipo);
   if (f.uf) lista = lista.filter((c) => c.concedente.uf === f.uf);
+  if (f.cidade) {
+    const cidade = minusculo(f.cidade.trim());
+    lista = lista.filter((c) => minusculo(c.concedente.cidade.trim()) === cidade);
+  }
   return lista;
+}
+
+/** PP07: as cidades com convênio publicado, só as da UF escolhida, em ordem. */
+export function cidades(convenios: ConvenioPublico[], uf: string): string[] {
+  const porChave = new Map<string, string>();
+  for (const c of convenios) {
+    const nome = c.concedente.cidade.trim();
+    if (nome && (!uf || c.concedente.uf === uf)) porChave.set(minusculo(nome), nome);
+  }
+  return [...porChave.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
 const ordenar = (lista: ConvenioPublico[]): ConvenioPublico[] =>
@@ -182,7 +200,6 @@ export function andamento(c: ConvenioPublico, hoje: string): Andamento {
 }
 
 const linkDetalhe = (c: ConvenioPublico): string => `${CAMINHO_LISTA}/${encodeURIComponent(c.id)}`;
-const rotuloTipo = (tipo: string): string => ROTULO_TIPO.get(tipo) ?? 'Outros';
 const porcento = (fracao: number): string => `${Math.round(fracao * 1000) / 10}%`;
 
 /** Ícones de traço (24×24), decorativos. */
@@ -427,7 +444,11 @@ function linha(c: ConvenioPublico, hoje: string): string {
   return `    <li class="item">
       <div class="item-id">
         <a class="nome" href="${linkDetalhe(c)}">${esc(k.razao_social)}</a>${fantasia}
-        <span class="linha">Nº ${esc(c.numero)}${doc ? ` · <span class="doc">${doc}</span>` : ''}</span>
+        <span class="linha">Nº ${esc(c.numero)}${doc ? ` · <span class="doc">${doc}</span>` : ''}</span>${
+          c.numero_instituicao_publica
+            ? `\n        <span class="linha">Nº na instituição pública: ${esc(c.numero_instituicao_publica)}</span>`
+            : ''
+        }
         <span class="linha">${icone('local')} ${esc(k.cidade)}/${esc(k.uf)} · ${esc(rotuloTipo(k.tipo))}</span>
       </div>
       <div class="item-prazo">
@@ -467,6 +488,7 @@ export function renderLista(todos: ConvenioPublico[], hoje: string, params: URLS
     q: params.get('q') ?? '',
     tipo: params.get('tipo') ?? '',
     uf: params.get('uf') ?? '',
+    cidade: params.get('cidade') ?? '',
   };
   const achados = ordenar(filtrar(publicos, filtros));
   const paginas = Math.max(1, Math.ceil(achados.length / POR_PAGINA));
@@ -479,7 +501,7 @@ export function renderLista(todos: ConvenioPublico[], hoje: string, params: URLS
   const aIniciar = publicos.length - vigentes;
   const concedentes = new Set(publicos.map(chaveConcedente)).size;
   let resumo: string;
-  if (filtros.q || filtros.tipo || filtros.uf) {
+  if (filtros.q || filtros.tipo || filtros.uf || filtros.cidade) {
     const n = achados.length;
     resumo = `${n} convênio${plural(n)} encontrado${plural(n)}
     · <a href="${CAMINHO_LISTA}">limpar busca</a>`;
@@ -517,6 +539,7 @@ ${desta.map((c) => linha(c, hoje)).join('\n')}
       : '';
 
   const ufs: [string, string][] = UFS.map((uf) => [uf, uf]);
+  const opcoesCidade: [string, string][] = cidades(publicos, filtros.uf).map((c) => [c, c]);
   const conteudo = `<div class="cabecalho">
   <h1>Convênios de estágio</h1>
   <p>Empresas e instituições com convênio de estágio com a UFF, vigente ou a iniciar.</p>
@@ -545,6 +568,12 @@ ${desta.map((c) => linha(c, hoje)).join('\n')}
     <label for="uf">UF</label>
     <select id="uf" name="uf">
       ${opcoes(ufs, filtros.uf, 'Todas')}
+    </select>
+  </div>
+  <div>
+    <label for="cidade">Cidade</label>
+    <select id="cidade" name="cidade">
+      ${opcoes(opcoesCidade, filtros.cidade, 'Todas')}
     </select>
   </div>
   <button type="submit">Buscar</button>
@@ -577,11 +606,21 @@ export function renderDetalhe(c: ConvenioPublico | undefined, hoje: string): Res
   const item = (rotulo: string, valor: string): string => `      <dt>${rotulo}</dt><dd>${valor}</dd>`;
   const dadosConvenio = [
     item('Nº do convênio', esc(c.numero)),
-    c.processo_sei ? item('Nº do processo', esc(c.processo_sei)) : '',
-    item('Ano', ini.slice(0, 4)),
+    c.processo_sei ? item('Nº do processo SEI', esc(c.processo_sei)) : '',
+    c.numero_instituicao_publica
+      ? item('Nº do convênio na instituição pública', esc(c.numero_instituicao_publica))
+      : '',
+    c.processo_instituicao_publica
+      ? item('Nº do processo na instituição pública', esc(c.processo_instituicao_publica))
+      : '',
+    c.resolucao_cep ? item('Nº da Resolução CEPEX', esc(c.resolucao_cep)) : '',
+    // D32: cursos só no convênio com instituição pública (a leitura já filtra).
+    c.cursos.length && normalizarTipo(k.tipo) === 'publica'
+      ? item('Cursos', c.cursos.map(esc).join('<br>'))
+      : '',
   ].filter(Boolean);
   const dadosConcedente = [
-    doc ? item('Documento', doc) : '',
+    doc ? item('CNPJ', doc.replace(/^CNPJ /, '')) : '',
     item('Tipo da instituição', esc(rotuloTipo(k.tipo))),
     k.ramo_atividade ? item('Ramo de atividade', esc(k.ramo_atividade)) : '',
     item('Cidade', `${esc(k.cidade)}/${esc(k.uf)}`),
@@ -589,13 +628,12 @@ export function renderDetalhe(c: ConvenioPublico | undefined, hoje: string): Res
   const marco = (rotulo: string, iso: string): string =>
     `<div><span>${rotulo}</span><strong>${dataBr(iso)}</strong><small>${dataLonga(iso)}</small></div>`;
   const hojeNoMeio = a.fracao > 0 && a.fracao < 1;
-  const objeto = c.objeto
-    ? `
+  // PP04: o objeto aparece sempre, mesmo quando ainda não foi cadastrado.
+  const objeto = `
   <section class="cartao objeto" aria-labelledby="t-objeto">
-    <h2 id="t-objeto">Objeto</h2>
-    <p>${esc(c.objeto).replace(/\r?\n/g, '<br>')}</p>
-  </section>`
-    : '';
+    <h2 id="t-objeto">Objeto do convênio</h2>
+    <p>${c.objeto ? esc(c.objeto).replace(/\r?\n/g, '<br>') : '<em>Não informado.</em>'}</p>
+  </section>`;
   const conteudo = `<a class="voltar" href="${CAMINHO_LISTA}">${icone('voltar')} Todos os convênios</a>
 <article>
   <div class="cabecalho">

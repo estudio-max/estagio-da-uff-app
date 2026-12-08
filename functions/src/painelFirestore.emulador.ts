@@ -48,7 +48,7 @@ test('lê tipo, primeira etapa e cadastro, e as contagens batem com o banco', as
   const r = calcularPainel(lidos, hoje);
   const total = (await db.collection('convenios').count().get()).data().count;
   assert.equal(Object.values(r.por_vigencia).reduce((a, b) => a + b, 0), total);
-  assert.deepEqual([r.por_vigencia.vigente, r.vencendo['30'], r.por_tipo.ong_oscip], [1, 1, 1]);
+  assert.deepEqual([r.por_vigencia.vigente, r.vencendo['30'], r.por_tipo.outros], [1, 1, 1]);
   assert.equal(r.tramitacao_media, 30);
   assert.deepEqual(r.parados.map((p) => [p.id, p.dias]), [['v2', 0]]);
 });

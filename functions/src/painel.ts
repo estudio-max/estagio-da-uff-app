@@ -3,26 +3,17 @@
  * Porta de `convenios/painel.py` (Django). Datas em ISO (`aaaa-mm-dd`), hoje em Brasília.
  */
 import { diasEntre, somarDias } from './alertas.js';
+import { normalizarTipo, TIPOS } from './tipos.js';
 
 export const JANELAS_VENCIMENTO = [30, 90, 180] as const;
 export const PERIODO_TRAMITACAO_DIAS = 365;
 export const QUANTOS_PARADOS = 10;
 
-/** RN05: todos os tipos aparecem no painel, mesmo zerados, na ordem do formulário. */
-export const TIPOS_CONCEDENTE = [
-  'ensino_privada',
-  'empresa_privada',
-  'ong_oscip',
-  'orgao_publico',
-  'profissional_liberal',
-  'agente_integracao',
-  'ensino_publica',
-  'microempresa',
-  'outros',
-] as const;
+/** RN05 (D29): todos os tipos aparecem no painel, mesmo zerados, na ordem do formulário. */
+export const TIPOS_CONCEDENTE = TIPOS.map(([valor]) => valor);
 
-/** RN02, na ordem do Django. */
-export const VIGENCIAS = ['em_tramitacao', 'cancelado', 'a_iniciar', 'vigente', 'vencido'] as const;
+/** RN02, na ordem do Django, mais "com pendência" (D31). */
+export const VIGENCIAS = ['em_tramitacao', 'com_pendencia', 'cancelado', 'a_iniciar', 'vigente', 'vencido'] as const;
 export type Vigencia = (typeof VIGENCIAS)[number];
 
 /** O que o painel precisa de cada convênio. */
@@ -30,7 +21,7 @@ export interface ConvenioPainel {
   id: string;
   numero: string;
   concedente_nome: string;
-  /** Tipo da concedente (RN05); vazio ou desconhecido conta como `outros`. */
+  /** Tipo da concedente (RN05); o tipo antigo é convertido, o desconhecido conta como Outros (D29). */
   tipo: string;
   situacao: string;
   inicio_vigencia: string | null;
@@ -65,6 +56,7 @@ export interface Indicadores {
 /** RN02: derivada da situação e das datas, como `Convenio.vigencia` no app. */
 export function vigencia(c: Pick<ConvenioPainel, 'situacao' | 'inicio_vigencia' | 'fim_vigencia'>, hoje: string): Vigencia {
   if (c.situacao === 'cancelado') return 'cancelado';
+  if (c.situacao === 'com_pendencia') return 'com_pendencia';
   if (c.situacao !== 'finalizado') return 'em_tramitacao';
   if (c.inicio_vigencia && hoje < c.inicio_vigencia) return 'a_iniciar';
   if (c.fim_vigencia && hoje > c.fim_vigencia) return 'vencido';
@@ -94,8 +86,7 @@ export function calcularPainel(convenios: ConvenioPainel[], hoje: string): Indic
     const v = vigencia(c, hoje);
     por_vigencia[v] += 1;
     if (v === 'vigente') {
-      const tipo = c.tipo in por_tipo ? c.tipo : 'outros';
-      por_tipo[tipo] += 1;
+      por_tipo[normalizarTipo(c.tipo)] += 1;
       for (const dias of JANELAS_VENCIMENTO) {
         if (c.fim_vigencia && c.fim_vigencia <= somarDias(hoje, dias)) vencendo[String(dias)] += 1;
       }
@@ -103,7 +94,8 @@ export function calcularPainel(convenios: ConvenioPainel[], hoje: string): Indic
     if (c.situacao === 'finalizado' && c.finalizado_em && c.finalizado_em >= desde) {
       duracoes.push(diasEntre(inicioDaTramitacao(c), c.finalizado_em));
     }
-    if (c.situacao === 'em_tramitacao') {
+    // Com pendência também está parado (D31).
+    if (c.situacao === 'em_tramitacao' || c.situacao === 'com_pendencia') {
       parados.push({
         id: c.id,
         numero: c.numero,

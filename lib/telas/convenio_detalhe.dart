@@ -51,7 +51,7 @@ class ConvenioDetalhe extends StatelessWidget {
                   builder: (context, restricoes) {
                     final hoje = agora();
                     final principal = [
-                      _Etapas(repo: repo, convenioId: id),
+                      _Etapas(repo: repo, convenioId: id, tipo: k?.tipo),
                       const SizedBox(height: 24),
                       _Dados(c: c),
                     ];
@@ -300,12 +300,30 @@ class _Dados extends StatelessWidget {
     children: [
       _Linha('Situação', c.situacao.rotulo),
       _Linha(
-        'Finalizado em',
+        'Etapa atual',
+        [
+          c.etapaAtual?.rotulo ?? '',
+          if (c.etapaAtual != null && c.etapaAtualData != null)
+            '(${dataBr(c.etapaAtualData!)})',
+        ].join(' '),
+      ),
+      _Linha(
+        'Concluído em',
         c.finalizadoEm == null ? '' : dataBr(c.finalizadoEm!),
       ),
+      _Linha('Solicitante', c.solicitante),
+      _Linha(
+        'Aberto no SEI em',
+        c.dataAberturaSei == null ? '' : dataBr(c.dataAberturaSei!),
+      ),
+      _Linha('E-mail de quem abriu no SEI', c.emailUsuarioExterno),
+      _Linha('Outros e-mails', c.emailsAdicionais.join(', ')),
+      _Linha('Cursos de preferência', c.cursos.join('\n')),
+      _Linha('Processo na instituição pública', c.processoInstituicaoPublica),
+      _Linha('Convênio na instituição pública', c.numeroInstituicaoPublica),
       _Linha('Minuta', c.minuta.rotulo),
       _Linha('Origem', c.origem.rotulo),
-      _Linha('Resolução CEP', c.resolucaoCep),
+      _Linha('Resolução CEPEX', c.resolucaoCep),
       _Linha('Objeto', c.objeto),
       _Linha('Observações', c.observacoesInternas),
     ],
@@ -313,13 +331,25 @@ class _Dados extends StatelessWidget {
 }
 
 class _Etapas extends StatelessWidget {
-  const _Etapas({required this.repo, required this.convenioId});
+  const _Etapas({
+    required this.repo,
+    required this.convenioId,
+    required this.tipo,
+  });
 
   final Repositorio repo;
   final String convenioId;
 
-  Future<void> _nova(BuildContext context) async {
-    var tipo = TipoEtapa.documentacaoRecebida;
+  /// Tipo da concedente: define o percurso das etapas (D33).
+  final TipoConcedente? tipo;
+
+  Future<void> _nova(BuildContext context, List<Etapa> etapas) async {
+    // Sugere a etapa seguinte à última registrada, no percurso da concedente
+    // (PD05, D33).
+    final lista = TipoEtapa.para(this.tipo);
+    var tipo =
+        etapas.lastOrNull?.tipo.seguinteEm(lista) ??
+        (etapas.isEmpty ? lista.first : lista.last);
     var data = soData(DateTime.now());
     final obs = TextEditingController();
     final etapa = await showDialog<Etapa>(
@@ -328,7 +358,7 @@ class _Etapas extends StatelessWidget {
         builder: (context, setState) => AlertDialog(
           title: const Text('Registrar etapa'),
           content: SizedBox(
-            width: 380,
+            width: 460,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -337,8 +367,11 @@ class _Etapas extends StatelessWidget {
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Etapa'),
                   items: [
-                    for (final t in TipoEtapa.values)
-                      DropdownMenuItem(value: t, child: Text(t.rotulo)),
+                    for (final t in lista)
+                      DropdownMenuItem(
+                        value: t,
+                        child: Text(t.rotulo, overflow: TextOverflow.ellipsis),
+                      ),
                   ],
                   onChanged: (v) => setState(() => tipo = v ?? tipo),
                 ),
@@ -391,7 +424,7 @@ class _Etapas extends StatelessWidget {
       return Secao(
         titulo: 'Andamento do processo',
         acao: FilledButton.tonalIcon(
-          onPressed: () => _nova(context),
+          onPressed: () => _nova(context, etapas),
           icon: const Icon(Icons.add),
           label: const Text('Registrar etapa'),
         ),
@@ -510,8 +543,15 @@ class _Historico extends StatelessWidget {
       const {
         'numero': 'número',
         'processo_sei': 'processo SEI',
-        'resolucao_cep': 'Resolução CEP',
-        'resolucao_cep_url': 'link da Resolução CEP',
+        'resolucao_cep': 'Resolução CEPEX',
+        'resolucao_cep_url': 'link da Resolução CEPEX',
+        'data_abertura_sei': 'data de abertura no SEI',
+        'email_usuario_externo': 'e-mail de quem abriu no SEI',
+        'emails_adicionais': 'outros e-mails',
+        'cursos': 'cursos de preferência',
+        'solicitante': 'solicitante',
+        'processo_instituicao_publica': 'processo na instituição pública',
+        'numero_instituicao_publica': 'convênio na instituição pública',
         'objeto': 'objeto',
         'minuta': 'minuta',
         'origem': 'origem',
@@ -519,7 +559,7 @@ class _Historico extends StatelessWidget {
         'fim_vigencia': 'fim da vigência',
         'situacao': 'situação',
         'observacoes_internas': 'observações internas',
-        'finalizado_em': 'data de finalização',
+        'finalizado_em': 'data de conclusão',
         'concedente_id': 'concedente',
       }[campo] ??
       campo;

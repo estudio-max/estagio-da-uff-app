@@ -92,7 +92,7 @@ test('importa convênio completo', () => {
   assert.equal(c.finalizado_em, null); // D19: data real desconhecida, fora do tempo de tramitação
   assert.equal(c.minuta, 'padrao_uff');
   const concedente = unico(estado.concedentes);
-  assert.equal(concedente.tipo, 'empresa_privada');
+  assert.equal(concedente.tipo, 'privada');
   assert.equal(concedente.documento, '11222333000181');
   assert.equal(c.concedente_nome, 'Empresa Fictícia 1');
   assert.match(c.observacoes_internas as string, /nó 1/);
@@ -196,7 +196,7 @@ test('avisa tipo desconhecido, UF inválida e vigência longa', () => {
   assert.ok(motivos.includes('acima de 5 anos'));
   const porDoc = (d: string) => [...estado.concedentes.values()].find((c) => c.documento === d);
   assert.equal(porDoc('12ABC34501DE35')?.uf, 'RJ');
-  assert.equal(porDoc('11222333000181')?.tipo, 'outros');
+  assert.equal(porDoc('11222333000181')?.tipo, 'outros'); // D29: sem correspondência vira Outros
 });
 
 test('relatório CSV abre no Excel e lista rejeitados e avisos', () => {

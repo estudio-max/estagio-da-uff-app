@@ -40,6 +40,7 @@ Na seção **Convênios**:
 - **Resumo:** os quatro quadros do alto mostram quantos convênios estão vigentes, vencem em 30 dias, estão em tramitação e venceram. Toque num quadro para ver só esses. O de 30 dias fica laranja quando há algum.
 - **Busca:** digite no campo de cima parte da razão social ou do nome fantasia da concedente, o número do convênio (por exemplo, `PR-212/2026`) ou o número do processo SEI. A lista se ajusta enquanto você digita.
 - **Filtros:** toque em um dos botões abaixo da busca para ver só um tipo de convênio; cada botão mostra quantos há. Toque em **Todos** para voltar a ver tudo.
+- **Exportar planilha:** o botão **Exportar planilha** salva um arquivo `.csv`, que o Excel abre, com os convênios que estão na tela (com a busca e os filtros aplicados). As colunas seguem a planilha da Divisão.
 - **Vence em:** na linha de baixo, escolha **até 30 dias**, **até 90 dias**, **até 180 dias** ou **até 365 dias** para ver só os convênios vigentes que vencem nesse prazo. Toque de novo no mesmo botão para tirar o filtro.
 
 O que significa cada etiqueta colorida:
@@ -49,8 +50,11 @@ O que significa cada etiqueta colorida:
 | **Vigente** (verde) | Convênio assinado e dentro do prazo. |
 | **A iniciar** (azul) | Assinado, mas a vigência ainda não começou. |
 | **Vencido** (vermelho) | O prazo acabou. |
-| **Em tramitação** (laranja) | Ainda está sendo preparado; ainda não foi finalizado. |
+| **Em tramitação** (laranja) | Ainda está sendo preparado; ainda não foi concluído. |
+| **Com pendência** (roxo) | Em tramitação, mas parado à espera de algo (por exemplo, documento que falta). |
 | **Cancelado** (cinza) | Foi cancelado (por exemplo, cadastrado por engano). |
+
+Nos convênios em tramitação ou com pendência, a linha mostra a **etapa atual** do processo e desde quando ela está registrada.
 
 Em cada convênio, a barra mostra quanto da vigência já passou. Quando faltam 90 dias ou menos, aparece "Vence em … dias" (em laranja a partir de 30 dias); também aparecem "Começa em … dias" e "Venceu há … dias".
 
@@ -75,7 +79,7 @@ Para voltar à lista, use a seta no canto superior esquerdo.
    - **CPF ou CNPJ:** pode digitar com ou sem pontos e traços. Profissional liberal (pessoa física) usa o CPF.
    - **Razão social / nome:** o nome oficial.
    - **Nome fantasia:** o nome pelo qual ela é conhecida (opcional). Se existir, aparece nas listas e no convênio logo abaixo da razão social.
-   - **Tipo:** escolha o que melhor descreve (empresa privada, órgão público, ONG etc.).
+   - **Tipo:** escolha o que melhor descreve: Instituição Privada, Instituição Pública, Instituição de Ensino, Profissional Liberal, Integradora, MEI ou Outros. As concedentes cadastradas antes como OSCIP/ONG aparecem como Outros.
    - **UF** e **Cidade.**
    - **Ramo de atividade** e **E-mail** (opcionais).
 3. Toque em **Salvar**.
@@ -87,14 +91,17 @@ Para **corrigir** os dados de uma concedente, toque nela na lista, altere e salv
 ## 6. Cadastrar um novo convênio
 
 1. Na seção **Convênios**, toque em **Novo convênio** (no computador, no alto à direita; no celular, embaixo).
-2. Escolha a **Concedente** na lista.
+2. Em **Concedente**, digite parte da razão social, do nome fantasia ou do CNPJ e escolha na lista que aparece.
 3. Preencha o que já souber:
    - **Nº do convênio** (exemplo: `PR-212/2026`).
-   - **Nº do processo SEI.**
-   - **Situação:** *Em tramitação* enquanto estiver sendo preparado; *Finalizado* quando estiver assinado e concluído; *Cancelado* se for desfeito.
+   - **Solicitante** (quem pediu o convênio).
+   - **Nº do processo SEI**, a **data de abertura no SEI**, o **e-mail do usuário que abriu o processo no SEI** e **outros e-mails** de contato (toque em **Adicionar e-mail**).
+   - **Cursos de preferência:** toque em **Escolher cursos**, procure pelo nome do curso ou da cidade e marque quantos quiser. Se a concedente for **Instituição Pública**, os cursos também saem na página pública; nos demais tipos, ficam só no app.
+   - Se a concedente for **Instituição Pública**, aparecem também o **nº do processo** e o **nº do convênio na instituição pública**; os dois saem na página pública.
+   - **Situação:** *Em tramitação* enquanto estiver sendo preparado; *Com pendência* quando estiver parado à espera de algo; *Concluído* quando estiver assinado e concluído; *Cancelado* se for desfeito.
    - **Início** e **fim da vigência:** toque no campo e escolha no calendário.
    - **Minuta** (padrão UFF ou externa) e **Origem** (quem procurou quem).
-   - **Resolução CEP**, **objeto** e **observações internas** (opcionais).
+   - **Nº** e **link da Resolução CEPEX**, **objeto** e **observações internas** (opcionais).
 4. Toque em **Salvar**.
 
 Um convênio **em tramitação** pode ser salvo incompleto, sem número e sem datas, para completar depois.
@@ -103,11 +110,12 @@ Um convênio **em tramitação** pode ser salvo incompleto, sem número e sem da
 
 | Aviso | O que fazer |
 |---|---|
-| **Finalizado exige número e datas de vigência** | Para marcar como *Finalizado*, preencha o número do convênio e as duas datas. Se ainda não tem, deixe *Em tramitação*. |
+| **Concluído exige número e datas de vigência** | Para marcar como *Concluído*, preencha o número do convênio e as duas datas. Se ainda não tem, deixe *Em tramitação*. |
 | **O fim da vigência deve ser depois do início** | Confira as datas: o fim não pode ser igual ou anterior ao início. |
 | **A vigência máxima é de 5 anos** | O convênio pode durar até 5 anos, menos um dia. Exemplo: de 08/09/2026 a 07/09/2031. |
 | **Já existe convênio com este número** | Esse número já está em outro convênio. Confira se não é duplicado. |
 | **Escolha a concedente** | Falta selecionar a empresa ou instituição. |
+| **E-mail inválido** | Confira o e-mail digitado (exemplo: `nome@empresa.com.br`). |
 
 ## 7. Corrigir ou atualizar um convênio
 
@@ -123,12 +131,12 @@ Tudo o que você mudar fica registrado no histórico.
 Cada vez que o processo avança, registre a etapa:
 
 1. Abra o convênio e, em **Andamento do processo**, toque em **Registrar etapa**.
-2. Escolha a **etapa** (documentação recebida, análise, termo preparado, assinado pela concedente, assinado pelo pró-reitor, ratificação, extrato publicado no Boletim de Serviço, ou outra).
+2. Escolha a **etapa**. A lista tem as 16 etapas do processo, até *Extrato de Publicação enviado para o Boletim de Serviço*, e já vem com a seguinte à última registrada. A primeira etapa depende do tipo da concedente: *Documentação incluída* quando ela é **Instituição Pública**, e *Documentação recebida* nos demais tipos.
 3. Confira a **data** (já vem com a de hoje; toque para mudar).
 4. Se quiser, escreva uma **observação.**
 5. Toque em **Registrar.**
 
-A etapa aparece na lista do andamento e no histórico. Não é possível apagar uma etapa registrada.
+A etapa aparece na lista do andamento, no histórico e, como **etapa atual**, na lista de convênios. Não é possível apagar uma etapa registrada.
 
 ## 9. Ler o histórico
 

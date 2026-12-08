@@ -17,7 +17,7 @@ const empresa = Concedente(
   documento: '11222333000181',
   razaoSocial: 'Empresa Fictícia Ltda',
   nomeFantasia: 'Fictícia',
-  tipo: TipoConcedente.empresaPrivada,
+  tipo: TipoConcedente.privada,
   uf: 'RJ',
   cidade: 'Niterói',
 );
@@ -63,6 +63,23 @@ Future<void> abrirEmRota(WidgetTester tester, Widget tela) async {
   await tester.tap(find.text('abrir'));
   await tester.pumpAndSettle();
 }
+
+/// PD07: escolhe a concedente digitando no campo de busca.
+Future<void> escolherConcedente(WidgetTester tester, String termo) async {
+  await tester.enterText(find.widgetWithText(TextField, 'Concedente'), termo);
+  await tester.pumpAndSettle();
+  await tester.tap(find.textContaining(' · ').last);
+  await tester.pumpAndSettle();
+}
+
+const prefeitura = Concedente(
+  id: 'c2',
+  documento: '33044555000102',
+  razaoSocial: 'Prefeitura Municipal Fictícia',
+  tipo: TipoConcedente.publica,
+  uf: 'RJ',
+  cidade: 'Gama',
+);
 
 void main() {
   group('lista de convênios', () {
@@ -118,7 +135,7 @@ void main() {
       id: 'c2',
       documento: '11444777000161',
       razaoSocial: 'Outra Fictícia S.A.',
-      tipo: TipoConcedente.empresaPrivada,
+      tipo: TipoConcedente.privada,
       uf: 'RJ',
       cidade: 'Niterói',
     );
@@ -275,24 +292,17 @@ void main() {
     testWidgets('finalizado sem número e datas mostra o erro', (tester) async {
       final repo = RepositorioEmMemoria(concedentes: [empresa]);
       await abrirEmRota(tester, ConvenioForm(repo: repo));
-      await tester.tap(
-        find.widgetWithText(DropdownButtonFormField<String>, 'Concedente'),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.textContaining('Empresa Fictícia Ltda (Fictícia) ·').last,
-      );
-      await tester.pumpAndSettle();
+      await escolherConcedente(tester, 'fict');
       await tester.tap(
         find.widgetWithText(DropdownButtonFormField<Situacao>, 'Situação'),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Finalizado').last);
+      await tester.tap(find.text('Concluído').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Finalizado exige número e datas de vigência.'),
+        find.text('Concluído exige número e datas de vigência.'),
         findsWidgets,
       );
       expect(await repo.convenios().first, isEmpty);
@@ -303,14 +313,7 @@ void main() {
     ) async {
       final repo = RepositorioEmMemoria(concedentes: [empresa]);
       await abrirEmRota(tester, ConvenioForm(repo: repo));
-      await tester.tap(
-        find.widgetWithText(DropdownButtonFormField<String>, 'Concedente'),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.textContaining('Empresa Fictícia Ltda (Fictícia) ·').last,
-      );
-      await tester.pumpAndSettle();
+      await escolherConcedente(tester, 'fict');
       await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
       final salvo = (await repo.convenios().first).single;
@@ -462,5 +465,285 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Enviado em 06/10/2026'), findsOneWidget);
+  });
+
+  // Pedidos da Divisão de 05/12/2026 (REQUIREMENTS §4.4).
+  group('pedidos da Divisão', () {
+    testWidgets('PD07: a concedente é escolhida digitando parte do nome', (
+      tester,
+    ) async {
+      final repo = RepositorioEmMemoria(concedentes: [empresa, prefeitura]);
+      await abrirEmRota(tester, ConvenioForm(repo: repo));
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Concedente'),
+        'prefeit',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Prefeitura Municipal Fictícia'),
+        findsWidgets,
+      );
+      expect(find.textContaining('Empresa Fictícia Ltda'), findsNothing);
+      await tester.tap(find.textContaining('Prefeitura Municipal').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+      final salvo = (await repo.convenios().first).single;
+      expect(salvo.concedenteId, 'c2');
+    });
+
+    testWidgets('PD07: ao editar, o campo já mostra a concedente', (
+      tester,
+    ) async {
+      final existente = convenio(
+        '1',
+        'PR-001/2026',
+        DateTime(2026),
+        DateTime(2030),
+      );
+      final repo = RepositorioEmMemoria(
+        concedentes: [empresa, prefeitura],
+        convenios: [existente],
+      );
+      await abrirEmRota(tester, ConvenioForm(repo: repo, convenio: existente));
+      final campo = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Concedente'),
+      );
+      expect(campo.controller!.text, startsWith('Empresa Fictícia Ltda'));
+    });
+
+    testWidgets(
+      'PD02: campos da instituição pública só para concedente pública',
+      (tester) async {
+        final repo = RepositorioEmMemoria(concedentes: [empresa, prefeitura]);
+        await abrirEmRota(tester, ConvenioForm(repo: repo));
+        const rotulo = 'Nº do convênio na instituição pública';
+        await escolherConcedente(tester, 'empresa');
+        expect(find.widgetWithText(TextField, rotulo), findsNothing);
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Concedente'),
+          'prefeitura',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Prefeitura Municipal').last);
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(TextField, rotulo), findsOneWidget);
+        await tester.enterText(
+          find.widgetWithText(TextField, rotulo),
+          '045/2026',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Solicitante'),
+          'Coordenação de Direito',
+        );
+        await tester.ensureVisible(find.text('Salvar'));
+        await tester.tap(find.text('Salvar'));
+        await tester.pumpAndSettle();
+        final salvo = (await repo.convenios().first).single;
+        expect(salvo.numeroInstituicaoPublica, '045/2026');
+        expect(salvo.solicitante, 'Coordenação de Direito');
+      },
+    );
+
+    testWidgets('PD01: e-mail inválido do usuário externo mostra o erro', (
+      tester,
+    ) async {
+      final repo = RepositorioEmMemoria(concedentes: [empresa]);
+      await abrirEmRota(tester, ConvenioForm(repo: repo));
+      await escolherConcedente(tester, 'fict');
+      await tester.enterText(
+        find.widgetWithText(
+          TextField,
+          'E-mail do usuário que abriu o processo no SEI',
+        ),
+        'rh@',
+      );
+      await tester.ensureVisible(find.text('Salvar'));
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+      expect(find.text('E-mail inválido.'), findsOneWidget);
+      expect(await repo.convenios().first, isEmpty);
+    });
+
+    testWidgets('PD01: cursos escolhidos na lista da UFF, com busca', (
+      tester,
+    ) async {
+      final repo = RepositorioEmMemoria(concedentes: [empresa]);
+      await abrirEmRota(tester, ConvenioForm(repo: repo));
+      await escolherConcedente(tester, 'fict');
+      await tester.ensureVisible(find.text('Escolher cursos'));
+      await tester.tap(find.text('Escolher cursos'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Buscar curso ou cidade'),
+        'direito',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Direito (Bacharelado) — Niterói'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Escolher (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Direito (Bacharelado) — Niterói'), findsOneWidget);
+      await tester.ensureVisible(find.text('Salvar'));
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+      final salvo = (await repo.convenios().first).single;
+      expect(salvo.cursos, ['Direito (Bacharelado) — Niterói']);
+    });
+
+    testWidgets(
+      'PD04/PD06: com pendência tem filtro e a lista mostra a etapa',
+      (tester) async {
+        final repo = RepositorioEmMemoria(
+          concedentes: [empresa],
+          convenios: [
+            const Convenio(
+              id: 'p',
+              concedenteId: 'c1',
+              concedenteNome: 'Fictícia',
+              situacao: Situacao.comPendencia,
+            ),
+            convenio('1', 'PR-001/2026', DateTime(2026), DateTime(2030)),
+          ],
+        );
+        await repo.adicionarEtapa(
+          'p',
+          Etapa(
+            tipo: TipoEtapa.documentacaoPendencia,
+            data: DateTime(2026, 10),
+          ),
+        );
+        await abrir(
+          tester,
+          Scaffold(
+            body: ConveniosPage(repo: repo, agora: () => hoje),
+          ),
+        );
+        expect(
+          find.textContaining('Documentação com pendência'),
+          findsOneWidget,
+        );
+        final chip = find.widgetWithText(ChoiceChip, 'Com pendência');
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('PR-001/2026'), findsNothing);
+        expect(find.textContaining('sem número'), findsOneWidget);
+      },
+    );
+
+    testWidgets('PD08: exporta o que está na lista para planilha', (
+      tester,
+    ) async {
+      final repo = RepositorioEmMemoria(
+        concedentes: [empresa],
+        convenios: [
+          convenio('1', 'PR-001/2026', DateTime(2026), DateTime(2030)),
+          convenio('2', 'PR-002/2021', DateTime(2021), DateTime(2025)),
+        ],
+      );
+      String? nome;
+      List<int>? bytes;
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConveniosPage(
+            repo: repo,
+            agora: () => hoje,
+            salvarArquivo: (n, b) async {
+              nome = n;
+              bytes = b;
+            },
+          ),
+        ),
+      );
+      final vigente = find.widgetWithText(ChoiceChip, 'Vigente');
+      await tester.ensureVisible(vigente);
+      await tester.tap(vigente);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exportar planilha'));
+      await tester.pumpAndSettle();
+      expect(nome, 'convenios-2026-10-06.csv');
+      final csv = String.fromCharCodes(bytes!);
+      expect(csv, contains('PR-001/2026'));
+      expect(csv, isNot(contains('PR-002/2021')));
+      expect(find.text('1 convênio exportado.'), findsOneWidget);
+    });
+
+    testWidgets('sem onde salvar, o botão de exportar não aparece', (
+      tester,
+    ) async {
+      final repo = RepositorioEmMemoria(concedentes: [empresa]);
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConveniosPage(repo: repo, agora: () => hoje),
+        ),
+      );
+      expect(find.text('Exportar planilha'), findsNothing);
+    });
+
+    testWidgets('D29: o tipo oferece MEI e Outros, sem OSCIP/ONG', (
+      tester,
+    ) async {
+      await abrir(tester, ConcedenteForm(repo: RepositorioEmMemoria()));
+      await tester.tap(
+        find.widgetWithText(DropdownButtonFormField<TipoConcedente>, 'Tipo'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('MEI').last, findsOneWidget);
+      expect(find.text('Outros').last, findsOneWidget);
+      expect(find.textContaining('OSCIP'), findsNothing);
+    });
+
+    Future<void> abrirRegistroDeEtapa(
+      WidgetTester tester,
+      Concedente concedente,
+    ) async {
+      final repo = RepositorioEmMemoria(
+        concedentes: [concedente],
+        convenios: [
+          Convenio(
+            id: 'e',
+            concedenteId: concedente.id!,
+            concedenteNome: concedente.razaoSocial,
+            situacao: Situacao.emTramitacao,
+          ),
+        ],
+      );
+      await abrir(
+        tester,
+        ConvenioDetalhe(repo: repo, id: 'e', agora: () => hoje),
+      );
+      final botao = find.text('Registrar etapa');
+      await tester.scrollUntilVisible(botao, 200);
+      await tester.tap(botao);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'D33: com Instituição Pública, a etapa sugerida é Documentação incluída',
+      (tester) async {
+        await abrirRegistroDeEtapa(tester, prefeitura);
+        expect(find.text('Documentação incluída'), findsOneWidget);
+        expect(find.text('Documentação recebida'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'D33: nos demais tipos, começa em Documentação recebida e tem a '
+      'assinatura da Pró-reitora',
+      (tester) async {
+        await abrirRegistroDeEtapa(tester, empresa);
+        expect(find.text('Documentação recebida'), findsOneWidget);
+        await tester.tap(
+          find.widgetWithText(DropdownButtonFormField<TipoEtapa>, 'Etapa'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Assinado pela Pró-reitora'), findsWidgets);
+        expect(find.text('Documentação incluída'), findsNothing);
+      },
+    );
   });
 }

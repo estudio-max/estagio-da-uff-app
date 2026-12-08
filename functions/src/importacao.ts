@@ -21,19 +21,20 @@ export const UFS = new Set([
   'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO',
 ]);
 
-// D11 (premissa, a confirmar com a PROGRAD): tipo do Drupal -> 9 tipos oficiais (RN05).
-// O Drupal não distingue empresa de microempresa nem ensino de órgão público.
+// D11 e D29 (lista da Divisão de 07/12/2026): tipo do Drupal -> 7 tipos (RN05); o resto vira Outros.
 export const MAPA_TIPOS: Record<string, string> = {
-  PRIVADA: 'empresa_privada',
-  PPRIVADA: 'empresa_privada',
-  PÚBLICA: 'orgao_publico',
-  INTEGRADORA: 'agente_integracao',
-  'AGENTE DE INTEGRAÇÃO': 'agente_integracao',
+  PRIVADA: 'privada',
+  PPRIVADA: 'privada',
+  PÚBLICA: 'publica',
+  INTEGRADORA: 'integradora',
+  'AGENTE DE INTEGRAÇÃO': 'integradora',
   'PROFISSIONAL LIBERAL': 'profissional_liberal',
-  'ONG/OSCIP': 'ong_oscip',
-  OSCIP: 'ong_oscip',
-  'ORGANIZAÇÃO DA SOCIEDADE CIVIL': 'ong_oscip',
-  'ORGANIZAÇÃO DE SOCIEDADE CIVIL': 'ong_oscip',
+  MEI: 'mei',
+  'ONG/OSCIP': 'outros',
+  OSCIP: 'outros',
+  'ORGANIZAÇÃO DA SOCIEDADE CIVIL': 'outros',
+  'ORGANIZAÇÃO DE SOCIEDADE CIVIL': 'outros',
+  OUTROS: 'outros',
 };
 const MAPA_UF: Record<string, string> = { 'RIO DE JANEIRO': 'RJ', BH: 'MG' };
 
@@ -299,7 +300,9 @@ export function planejarImportacao(
 
     // --- Concedente ---
     const tipo = MAPA_TIPOS[r.tipoDrupal.toUpperCase()] ?? 'outros';
-    if (tipo === 'outros') avisos.push(`tipo "${r.tipoDrupal}" sem correspondência; ficou "Outros"`);
+    if (!MAPA_TIPOS[r.tipoDrupal.toUpperCase()]) {
+      avisos.push(`tipo "${r.tipoDrupal}" sem correspondência; ficou "Outros"`);
+    }
     let uf = MAPA_UF[r.uf] ?? r.uf;
     if (!UFS.has(uf)) {
       avisos.push(`UF "${r.uf}" inválida; ficou em branco`);

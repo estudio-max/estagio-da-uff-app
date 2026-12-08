@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../dados/repositorio.dart';
 import '../dominio/modelos.dart';
+import 'campos_convenio.dart';
 import 'comum.dart';
 
 class ConvenioForm extends StatefulWidget {
@@ -25,6 +26,21 @@ class _ConvenioFormState extends State<ConvenioForm> {
   late final _obs = TextEditingController(
     text: widget.convenio?.observacoesInternas,
   );
+  late final _emailExterno = TextEditingController(
+    text: widget.convenio?.emailUsuarioExterno,
+  );
+  late final _solicitante = TextEditingController(
+    text: widget.convenio?.solicitante,
+  );
+  late final _processoPublica = TextEditingController(
+    text: widget.convenio?.processoInstituicaoPublica,
+  );
+  late final _numeroPublica = TextEditingController(
+    text: widget.convenio?.numeroInstituicaoPublica,
+  );
+  late DateTime? _aberturaSei = widget.convenio?.dataAberturaSei;
+  late List<String> _emails = [...?widget.convenio?.emailsAdicionais];
+  late List<String> _cursos = [...?widget.convenio?.cursos];
   late Minuta _minuta = widget.convenio?.minuta ?? Minuta.padraoUff;
   late Origem _origem = widget.convenio?.origem ?? Origem.concedente;
   late Situacao _situacao = widget.convenio?.situacao ?? Situacao.emTramitacao;
@@ -37,7 +53,18 @@ class _ConvenioFormState extends State<ConvenioForm> {
 
   @override
   void dispose() {
-    for (final c in [_numero, _sei, _cep, _cepUrl, _objeto, _obs]) {
+    for (final c in [
+      _numero,
+      _sei,
+      _cep,
+      _cepUrl,
+      _objeto,
+      _obs,
+      _emailExterno,
+      _solicitante,
+      _processoPublica,
+      _numeroPublica,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -55,6 +82,8 @@ class _ConvenioFormState extends State<ConvenioForm> {
         widget.convenio ??
         Convenio(concedenteId: concedente.id!, concedenteNome: concedente.nome);
     final hoje = DateTime.now();
+    // PD02/D30: os dados da instituição pública só valem para esse tipo.
+    final publica = concedente.tipo == TipoConcedente.publica;
     final novo = Convenio(
       id: base.id,
       concedenteId: concedente.id!,
@@ -71,6 +100,15 @@ class _ConvenioFormState extends State<ConvenioForm> {
       situacao: base.situacao,
       observacoesInternas: _obs.text.trim(),
       finalizadoEm: base.finalizadoEm,
+      dataAberturaSei: _aberturaSei,
+      emailUsuarioExterno: _emailExterno.text.trim(),
+      emailsAdicionais: _emails,
+      cursos: _cursos,
+      solicitante: _solicitante.text.trim(),
+      processoInstituicaoPublica: publica ? _processoPublica.text.trim() : '',
+      numeroInstituicaoPublica: publica ? _numeroPublica.text.trim() : '',
+      etapaAtual: base.etapaAtual,
+      etapaAtualData: base.etapaAtualData,
     ).comSituacao(_situacao, hoje);
 
     final erros = novo.validar();
@@ -108,31 +146,18 @@ class _ConvenioFormState extends State<ConvenioForm> {
         stream: widget.repo.concedentes(),
         builder: (context, snap) {
           _concedentes = snap.data ?? const [];
+          final concedente = _concedentes
+              .where((c) => c.id == _concedenteId)
+              .firstOrNull;
+          final publica = concedente?.tipo == TipoConcedente.publica;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: _concedentes.any((c) => c.id == _concedenteId)
-                    ? _concedenteId
-                    : null,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: 'Concedente',
-                  errorText: _erros['concedente'],
-                ),
-                items: [
-                  for (final c in _concedentes)
-                    DropdownMenuItem(
-                      value: c.id,
-                      child: Text(
-                        '${c.razaoSocial}'
-                        '${c.fantasiaDistinta.isEmpty ? '' : ' (${c.fantasiaDistinta})'}'
-                        ' · ${c.documentoFormatado}',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _concedenteId = v),
+              SeletorConcedente(
+                concedentes: _concedentes,
+                selecionada: concedente,
+                erro: _erros['concedente'],
+                aoEscolher: (c) => setState(() => _concedenteId = c?.id),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -151,6 +176,64 @@ class _ConvenioFormState extends State<ConvenioForm> {
                   helperText: 'Ex.: 23069.179497/2026-46',
                 ),
               ),
+              const SizedBox(height: 12),
+              CampoData(
+                rotulo: 'Data de abertura do processo no SEI',
+                valor: _aberturaSei,
+                aoMudar: (d) => setState(() => _aberturaSei = d),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _emailExterno,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: 'E-mail do usuário que abriu o processo no SEI',
+                  errorText: _erros['email_usuario_externo'],
+                ),
+              ),
+              const SizedBox(height: 12),
+              CampoEtiquetas(
+                rotulo: 'Outros e-mails de contato da concedente',
+                itens: _emails,
+                erro: _erros['emails_adicionais'],
+                botao: 'Adicionar e-mail',
+                aoAdicionar: (context) async {
+                  final novo = await pedirEmail(context);
+                  return novo == null ? null : [..._emails, ...novo];
+                },
+                aoMudar: (v) => setState(() => _emails = v),
+              ),
+              const SizedBox(height: 12),
+              CampoEtiquetas(
+                rotulo: 'Cursos de preferência da concedente',
+                ajuda: 'Lista dos cursos de graduação da UFF',
+                itens: _cursos,
+                botao: 'Escolher cursos',
+                aoAdicionar: (context) => escolherCursos(context, _cursos),
+                aoMudar: (v) => setState(() => _cursos = v),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _solicitante,
+                decoration: const InputDecoration(labelText: 'Solicitante'),
+              ),
+              if (publica) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _processoPublica,
+                  decoration: const InputDecoration(
+                    labelText: 'Nº do processo na instituição pública',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _numeroPublica,
+                  decoration: const InputDecoration(
+                    labelText: 'Nº do convênio na instituição pública',
+                    helperText: 'Aparece na página pública',
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               DropdownButtonFormField<Situacao>(
                 initialValue: _situacao,
@@ -208,14 +291,16 @@ class _ConvenioFormState extends State<ConvenioForm> {
               const SizedBox(height: 12),
               TextField(
                 controller: _cep,
-                decoration: const InputDecoration(labelText: 'Resolução CEP'),
+                decoration: const InputDecoration(
+                  labelText: 'Nº da Resolução CEPEX',
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _cepUrl,
                 keyboardType: TextInputType.url,
                 decoration: const InputDecoration(
-                  labelText: 'Link da Resolução CEP',
+                  labelText: 'Link da Resolução CEPEX',
                 ),
               ),
               const SizedBox(height: 12),

@@ -135,25 +135,27 @@ test('código do convênio', () => {
 
 test('tipo da concedente (RN05)', () => {
   const linha = (modelo: 'privado' | 'publico', tipo: string) => ({ modelo, tipo }) as LinhaPlanilha;
-  const casos: [LinhaPlanilha, string][] = [
-    [linha('privado', 'PRIVADA'), 'empresa_privada'],
-    [linha('privado', 'PRIIVADA'), 'empresa_privada'],
-    [linha('privado', 'Empresa Privada'), 'empresa_privada'],
-    [linha('privado', 'SOCIEDADE EMPRESÁRIA LIMITADA'), 'empresa_privada'],
-    [linha('privado', 'INTEGRADORA'), 'agente_integracao'],
-    [linha('privado', 'AGENTE DE INTEGRAÇÃO'), 'agente_integracao'],
+  const casos: [LinhaPlanilha, string | null][] = [
+    [linha('privado', 'PRIVADA'), 'privada'],
+    [linha('privado', 'PRIIVADA'), 'privada'],
+    [linha('privado', 'Empresa Privada'), 'privada'],
+    [linha('privado', 'SOCIEDADE EMPRESÁRIA LIMITADA'), 'privada'],
+    [linha('privado', 'INTEGRADORA'), 'integradora'],
+    [linha('privado', 'AGENTE DE INTEGRAÇÃO'), 'integradora'],
     [linha('privado', 'Profissional Liberal'), 'profissional_liberal'],
-    [linha('privado', 'Organização da Sociedade Civil'), 'ong_oscip'],
-    [linha('privado', 'ONG'), 'ong_oscip'],
-    [linha('privado', 'OSCIP'), 'ong_oscip'],
-    [linha('privado', 'MEI'), 'microempresa'],
-    [linha('privado', 'INSTITUIÇÃO DE ENSINO'), 'ensino_privada'],
-    [linha('privado', ''), 'outros'],
-    [linha('privado', 'COOPERATIVA'), 'outros'],
-    [linha('publico', 'PÚBLICA'), 'orgao_publico'],
-    [linha('publico', ''), 'orgao_publico'],
-    [linha('publico', 'AUTARQUIA FEDERAL'), 'orgao_publico'],
-    [linha('publico', 'FUNDAÇÃO PRIVADA'), 'outros'],
+    [linha('privado', 'Organização da Sociedade Civil'), 'outros'],
+    [linha('privado', 'ONG'), 'outros'],
+    [linha('privado', 'OSCIP'), 'outros'],
+    [linha('privado', 'MEI'), 'mei'],
+    [linha('privado', 'Microempresa'), 'privada'],
+    [linha('privado', 'OUTROS'), 'outros'],
+    [linha('privado', 'INSTITUIÇÃO DE ENSINO'), 'ensino'],
+    [linha('privado', ''), null],
+    [linha('privado', 'COOPERATIVA'), null],
+    [linha('publico', 'PÚBLICA'), 'publica'],
+    [linha('publico', ''), 'publica'],
+    [linha('publico', 'AUTARQUIA FEDERAL'), 'publica'],
+    [linha('publico', 'FUNDAÇÃO PRIVADA'), 'privada'],
   ];
   for (const [l, esperado] of casos) assert.equal(tipoConcedente(l), esperado, l.tipo);
 });
@@ -360,7 +362,7 @@ test('a situação não volta atrás e as observações da Divisão são preserv
   assert.equal(final.situacao, 'finalizado');
   assert.match(final.observacoes_internas as string, /^Nota da Divisão\./);
   assert.equal((final.observacoes_internas as string).match(/Planilha: importado/g)?.length, 1);
-  assert.match(motivos(depois.relatorio.avisos), /já está "finalizado"; mantido/);
+  assert.match(motivos(depois.relatorio.avisos), /já está "concluído"; mantido/);
 });
 
 test('mesclar observações troca só as linhas da importação', () => {
@@ -395,7 +397,7 @@ test('relatório CSV abre no Excel e escapa o separador', () => {
   const csv = relatorioPlanilhasCsv({
     lidos: 1, criados: 0, atualizados: 0, avisos: [],
     rejeitados: [{ origem: 'Privados 2024, linha 2', concedente: 'Fictícia; Ltda', motivo: 'x' }],
-    situacoes: { finalizado: 0, em_tramitacao: 0, cancelado: 0 },
+    situacoes: { finalizado: 0, em_tramitacao: 0, com_pendencia: 0, cancelado: 0 },
   });
   assert.ok(csv.startsWith('﻿situação;origem;concedente;motivo\r\n'));
   assert.ok(csv.includes('rejeitado;Privados 2024, linha 2;"Fictícia; Ltda";x'));

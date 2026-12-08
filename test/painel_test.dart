@@ -31,6 +31,7 @@ Map<String, dynamic> resposta({
   'hoje': '2026-10-06',
   'por_vigencia': {
     'em_tramitacao': 1,
+    'com_pendencia': 1,
     'cancelado': 1,
     'a_iniciar': 0,
     'vigente': 4,
@@ -39,8 +40,8 @@ Map<String, dynamic> resposta({
   'vencendo': {'30': 1, '90': 2, '180': 3},
   'por_tipo': {
     for (final t in TipoConcedente.values) t.valor: 0,
-    'empresa_privada': 2,
-    'ong_oscip': 2,
+    'privada': 2,
+    'outros': 2,
   },
   'tramitacao_media': media,
   'tramitacao_mediana': media,
@@ -78,7 +79,7 @@ void main() {
     );
     expect(i.porVigencia['vigente'], 4);
     expect(i.vencendo, {30: 1, 90: 2, 180: 3});
-    expect(i.porTipo['ong_oscip'], 2);
+    expect(i.porTipo['outros'], 2);
     expect(i.tramitacaoMedia, 50);
     expect(i.parados.single.dias, 110);
   });
@@ -100,10 +101,7 @@ void main() {
       expect(find.text(trecho), findsOneWidget, reason: trecho);
     }
     expect(find.text('50 dias'), findsNWidgets(2)); // média e mediana
-    expect(
-      find.text('Microempresas'),
-      findsOneWidget,
-    ); // tipos zerados aparecem
+    expect(find.text('Integradora'), findsOneWidget); // tipos zerados aparecem
     expect(find.text('Nenhum convênio em tramitação.'), findsOneWidget);
   });
 
@@ -117,7 +115,7 @@ void main() {
       tester,
       PainelPage(fonte: PainelFalso(resposta(media: null)), repo: repo),
     );
-    expect(find.text('Nenhum convênio finalizado no período.'), findsOneWidget);
+    expect(find.text('Nenhum convênio concluído no período.'), findsOneWidget);
     expect(find.text('Média'), findsNothing);
   });
 

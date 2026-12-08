@@ -115,6 +115,8 @@ class RepositorioEmMemoria implements Repositorio {
   @override
   Future<void> adicionarEtapa(String convenioId, Etapa etapa) async {
     (_etapas[convenioId] ??= []).add(etapa);
+    final i = _convenios.indexWhere((c) => c.id == convenioId);
+    if (i >= 0) _convenios[i] = comEtapaRegistrada(_convenios[i], etapa);
     _mudou.add(null);
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/repositorio.dart';
+import '../dominio/exportacao.dart';
 import '../dominio/modelos.dart';
 import 'comum.dart';
 import 'convenio_detalhe.dart';
@@ -13,11 +14,15 @@ class ConveniosPage extends StatefulWidget {
   const ConveniosPage({
     required this.repo,
     DateTime Function()? agora,
+    this.salvarArquivo,
     super.key,
   }) : agora = agora ?? DateTime.now;
 
   final Repositorio repo;
   final DateTime Function() agora;
+
+  /// PD08: grava a planilha exportada; sem ele, o botão não aparece.
+  final SalvarArquivo? salvarArquivo;
 
   @override
   State<ConveniosPage> createState() => _ConveniosPageState();
@@ -34,6 +39,30 @@ class _ConveniosPageState extends State<ConveniosPage> {
   void _novo() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => ConvenioForm(repo: widget.repo)),
   );
+
+  Future<void> _exportar(
+    List<Convenio> lista,
+    Map<String?, Concedente> concedentes,
+  ) async {
+    final hoje = widget.agora();
+    final csv = conveniosCsv(lista, {
+      for (final e in concedentes.entries)
+        if (e.key != null) e.key!: e.value,
+    }, hoje);
+    try {
+      await widget.salvarArquivo!(nomeArquivoExportacao(hoje), bytesCsv(csv));
+      if (mounted) {
+        avisar(
+          context,
+          lista.length == 1
+              ? '1 convênio exportado.'
+              : '${lista.length} convênios exportados.',
+        );
+      }
+    } on Exception {
+      if (mounted) avisar(context, 'Não foi possível exportar.');
+    }
+  }
 
   void _abrir(Convenio c) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -139,6 +168,12 @@ class _ConveniosPageState extends State<ConveniosPage> {
                           subtitulo:
                               'Convênios de estágio da UFF com as concedentes.',
                           acoes: [
+                            if (widget.salvarArquivo != null)
+                              OutlinedButton.icon(
+                                onPressed: () => _exportar(lista, concedentes),
+                                icon: const Icon(Icons.download),
+                                label: const Text('Exportar planilha'),
+                              ),
                             if (largo)
                               FilledButton.icon(
                                 onPressed: _novo,
@@ -398,6 +433,7 @@ class _Filtros extends StatelessWidget {
     Vigencia.vigente,
     Vigencia.aIniciar,
     Vigencia.emTramitacao,
+    Vigencia.comPendencia,
     Vigencia.vencido,
     Vigencia.cancelado,
   ];
@@ -502,6 +538,10 @@ class _LinhaConvenio extends StatelessWidget {
     final fim = c.fimVigencia;
     final prazo = prazoConvenio(c, hoje);
     final fracao = fracaoVigencia(c, hoje);
+    // PD06: em que etapa está o processo que ainda não foi concluído.
+    final emAndamento =
+        vigencia == Vigencia.emTramitacao || vigencia == Vigencia.comPendencia;
+    final etapa = emAndamento ? c.etapaAtual : null;
     final identificacao = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -552,8 +592,43 @@ class _LinhaConvenio extends StatelessWidget {
               color: prazo.urgente ? Cores.alertaTexto : Cores.textoFraco,
             ),
           ),
-        ] else if (vigencia == Vigencia.emTramitacao &&
-            c.observacoesInternas.isNotEmpty) ...[
+        ] else if (etapa != null) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.flag_outlined, size: 16, color: tomVigencia(vigencia)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(
+                        text: 'Etapa atual: ',
+                        style: TextStyle(color: Cores.textoFraco),
+                      ),
+                      TextSpan(
+                        text: etapa.rotulo,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Cores.marinho,
+                        ),
+                      ),
+                    ],
+                  ),
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+          if (c.etapaAtualData != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 22, top: 2),
+              child: Text(
+                'desde ${dataBr(c.etapaAtualData!)}',
+                style: const TextStyle(fontSize: 12, color: Cores.textoFraco),
+              ),
+            ),
+        ] else if (emAndamento && c.observacoesInternas.isNotEmpty) ...[
           Text(
             c.observacoesInternas,
             maxLines: 2,
@@ -597,7 +672,7 @@ class _LinhaConvenio extends StatelessWidget {
                       SeloVigencia(vigencia),
                     ],
                   ),
-                  if (fracao != null || prazo != null) ...[
+                  if (fracao != null || prazo != null || etapa != null) ...[
                     const SizedBox(height: 10),
                     andamento,
                   ],

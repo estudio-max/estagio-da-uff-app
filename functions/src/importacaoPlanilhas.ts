@@ -19,7 +19,8 @@ import { type Escrita, type Estado, somarAnos, UFS, VIGENCIA_MAXIMA_ANOS } from 
 import { type LeituraPlanilhas, type LinhaPlanilha, normalizarProcesso, normalizarTexto } from './planilhas.js';
 
 type Dados = Record<string, unknown>;
-type Situacao = 'finalizado' | 'em_tramitacao' | 'cancelado';
+// A importação não cria "com pendência" (D31), mas a reconhece no que já está no banco.
+type Situacao = 'finalizado' | 'em_tramitacao' | 'com_pendencia' | 'cancelado';
 
 export interface LinhaRelatorioPlanilha {
   origem: string;
@@ -80,18 +81,22 @@ export function normalizarCodigo(s: string): string {
   return m ? `${m[1]}-${m[2]}/${m[3]}` : '';
 }
 
-/** Tipo da concedente (RN05). Premissa como a D11: a planilha não distingue ensino de órgão público. */
-export function tipoConcedente(l: LinhaPlanilha): string {
+/**
+ * Tipo da concedente (RN05, os 6 da D29), ou `null` quando a planilha não diz um tipo
+ * reconhecível: aí a concedente nova fica Privada e a já conhecida mantém o dela.
+ */
+export function tipoConcedente(l: LinhaPlanilha): string | null {
   const t = normalizarTexto(l.tipo);
-  if (l.modelo === 'publico') return t === 'FUNDACAO PRIVADA' ? 'outros' : 'orgao_publico';
-  if (!t) return 'outros';
-  if (/INTEGRA/.test(t)) return 'agente_integracao';
+  if (l.modelo === 'publico') return t === 'FUNDACAO PRIVADA' ? 'privada' : 'publica';
+  if (!t) return null;
+  if (/INTEGRA/.test(t)) return 'integradora';
   if (/PROFISSIONAL LIBERAL/.test(t)) return 'profissional_liberal';
-  if (/SOCIEDADE CIVIL|^ONG\b|OSCIP|ASSOCIACAO/.test(t)) return 'ong_oscip';
-  if (/^MEI$|MICROEMPRESA/.test(t)) return 'microempresa';
-  if (/ENSINO/.test(t)) return 'ensino_privada';
-  if (/^PRI+VAD[AO]$|EMPRESA PRIVADA|SOCIEDADE (?:UNIPESSOAL|EMPRESARIA)/.test(t)) return 'empresa_privada';
-  return 'outros';
+  if (/SOCIEDADE CIVIL|^ONG\b|OSCIP|ASSOCIACAO/.test(t)) return 'outros';
+  if (/ENSINO/.test(t)) return 'ensino';
+  if (/^MEI$/.test(t)) return 'mei';
+  if (/^OUTROS?$/.test(t)) return 'outros';
+  if (/MICROEMPRESA|^PRI+VAD[AO]$|EMPRESA PRIVADA|SOCIEDADE (?:UNIPESSOAL|EMPRESARIA)/.test(t)) return 'privada';
+  return null;
 }
 
 const MAPA_UF: Record<string, string> = { 'RIO DE JANEIRO': 'RJ', BH: 'MG' };
@@ -131,7 +136,15 @@ const nomeDe = (c: Dados): string =>
 const camposMudados = (antes: Dados, dados: Dados, ignorar: string[] = []): string[] =>
   Object.keys(dados).filter((k) => !ignorar.includes(k) && antes[k] !== dados[k]);
 
-const ORDEM: Record<Situacao, number> = { em_tramitacao: 0, finalizado: 1, cancelado: 1 };
+// "Com pendência" é marcada à mão no app: a planilha dizendo "em tramitação" não a desfaz.
+const ORDEM: Record<Situacao, number> = { em_tramitacao: 0, com_pendencia: 0.5, finalizado: 1, cancelado: 1 };
+
+const ROTULO_SITUACAO: Record<Situacao, string> = {
+  em_tramitacao: 'em tramitação',
+  com_pendencia: 'com pendência',
+  finalizado: 'concluído',
+  cancelado: 'cancelado',
+};
 
 // ---------- Planejamento ----------
 
@@ -157,7 +170,7 @@ export function planejarImportacaoPlanilhas(
       concedente: '',
       motivo: `aba ignorada: só entram as abas de convênios de 2022 em diante`,
     })),
-    situacoes: { finalizado: 0, em_tramitacao: 0, cancelado: 0 },
+    situacoes: { finalizado: 0, em_tramitacao: 0, com_pendencia: 0, cancelado: 0 },
   };
   const anoAtual = Number(hoje.slice(0, 4));
 
@@ -313,8 +326,10 @@ export function planejarImportacaoPlanilhas(
       avisos.push(`UF "${l.uf}" inválida; ficou em branco`);
       uf = '';
     }
-    const tipo = tipoConcedente(l);
-    if (tipo === 'outros' && l.tipo) avisos.push(`tipo "${l.tipo}" sem correspondência; ficou "Outros"`);
+    const reconhecido = tipoConcedente(l);
+    // Sem tipo (planilha de privados), Privada; texto que não se reconhece, Outros (D29).
+    const tipo = reconhecido ?? (l.tipo ? 'outros' : 'privada');
+    if (!reconhecido && l.tipo) avisos.push(`tipo "${l.tipo}" sem correspondência; ficou "Outros"`);
     // Só o que veio preenchido: a planilha em branco não apaga o que já existe.
     const dadosConcedente: Dados = Object.fromEntries(
       Object.entries({
@@ -331,8 +346,8 @@ export function planejarImportacaoPlanilhas(
     let concedenteId = concedenteConhecida;
     if (concedenteId) {
       const atual = estado.concedentes.get(concedenteId) as Dados;
-      // O tipo "Outros" não substitui um tipo já conhecido.
-      if (tipo === 'outros' && atual.tipo) delete dadosConcedente.tipo;
+      // Tipo não reconhecido não substitui um tipo já conhecido.
+      if (!reconhecido && atual.tipo) delete dadosConcedente.tipo;
       estado.concedentes.set(concedenteId, { ...atual, ...dadosConcedente });
     } else {
       concedenteId = novoId();
@@ -355,7 +370,7 @@ export function planejarImportacaoPlanilhas(
     const existente = convenioId ? estado.convenios.get(convenioId) : undefined;
     if (existente && ORDEM[situacao] < ORDEM[existente.situacao as Situacao]) {
       // A situação não volta atrás: o que já foi finalizado ou cancelado prevalece.
-      avisos.push(`planilha diz "em tramitação", mas o convênio já está "${existente.situacao as string}"; mantido`);
+      avisos.push(`planilha diz "em tramitação", mas o convênio já está "${ROTULO_SITUACAO[existente.situacao as Situacao]}"; mantido`);
       situacao = existente.situacao as Situacao;
     }
     const dadosConvenio: Dados = {
