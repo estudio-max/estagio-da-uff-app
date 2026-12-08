@@ -67,7 +67,10 @@ class _HomeState extends State<Home> {
       'Concedentes',
       Icons.business_outlined,
       Icons.business,
-      (_) => ConcedentesPage(repo: widget.repo),
+      (_) => ConcedentesPage(
+        repo: widget.repo,
+        salvarArquivo: widget.salvarArquivo,
+      ),
     ),
     if (widget.painel case final fonte?)
       _Aba(

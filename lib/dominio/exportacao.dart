@@ -1,6 +1,6 @@
-/// PD08: exporta os convênios para planilha (CSV que o Excel abre direto).
-/// As colunas seguem a planilha "esqueleto" da Divisão (05/12/2026), mais a
-/// situação, a vigência e a etapa atual.
+/// PD08: exporta os convênios e as concedentes para planilha (CSV que o Excel
+/// abre direto). As colunas dos convênios seguem a planilha "esqueleto" da
+/// Divisão (05/12/2026), mais a situação, a vigência e a etapa atual.
 library;
 
 import 'dart:convert';
@@ -34,8 +34,7 @@ const colunasExportacao = [
   'Etapa atual',
 ];
 
-/// O CSV com uma linha por convênio, na ordem recebida. Usa `;` porque o
-/// Excel em português espera esse separador.
+/// O CSV com uma linha por convênio, na ordem recebida.
 String conveniosCsv(
   List<Convenio> convenios,
   Map<String, Concedente> concedentes,
@@ -74,8 +73,40 @@ String conveniosCsv(
         ];
       }(),
   ];
-  return '${linhas.map((l) => l.map(_celula).join(';')).join('\r\n')}\r\n';
+  return _csv(linhas);
 }
+
+/// Colunas da planilha de concedentes (PD10), na ordem do cadastro.
+const colunasConcedentes = [
+  'Razão Social',
+  'Nome Fantasia',
+  'CPF/CNPJ',
+  'Tipo',
+  'Cidade',
+  'UF',
+  'Ramo de atividade',
+  'E-mail',
+];
+
+/// O CSV com uma linha por concedente, na ordem recebida (PD10).
+String concedentesCsv(List<Concedente> concedentes) => _csv([
+  colunasConcedentes,
+  for (final k in concedentes)
+    [
+      k.razaoSocial,
+      k.nomeFantasia,
+      k.documentoFormatado,
+      k.tipo.rotulo,
+      k.cidade,
+      k.uf,
+      k.ramoAtividade,
+      k.email,
+    ],
+]);
+
+/// Junta as linhas com `;`, porque o Excel em português espera esse separador.
+String _csv(List<List<String>> linhas) =>
+    '${linhas.map((l) => l.map(_celula).join(';')).join('\r\n')}\r\n';
 
 String _celula(String v) =>
     RegExp(r'[;"\r\n]').hasMatch(v) ? '"${v.replaceAll('"', '""')}"' : v;
@@ -86,6 +117,10 @@ Uint8List bytesCsv(String csv) =>
 
 /// Nome do arquivo exportado, com a data do dia.
 String nomeArquivoExportacao(DateTime hoje) => 'convenios-${dataIso(hoje)}.csv';
+
+/// Nome do arquivo de concedentes exportado, com a data do dia (PD10).
+String nomeArquivoConcedentes(DateTime hoje) =>
+    'concedentes-${dataIso(hoje)}.csv';
 
 /// Grava um arquivo escolhido pelo usuário (na web, baixa).
 typedef SalvarArquivo = Future<void> Function(String nome, Uint8List bytes);

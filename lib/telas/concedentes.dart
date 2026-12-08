@@ -2,14 +2,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../dados/repositorio.dart';
 import '../dominio/documentos.dart';
+import '../dominio/exportacao.dart';
 import '../dominio/modelos.dart';
 import 'comum.dart';
 import 'tema.dart';
 
 class ConcedentesPage extends StatefulWidget {
-  const ConcedentesPage({required this.repo, super.key});
+  const ConcedentesPage({
+    required this.repo,
+    DateTime Function()? agora,
+    this.salvarArquivo,
+    super.key,
+  }) : agora = agora ?? DateTime.now;
 
   final Repositorio repo;
+  final DateTime Function() agora;
+
+  /// PD10: grava a planilha exportada; sem ele, o botão não aparece.
+  final SalvarArquivo? salvarArquivo;
 
   @override
   State<ConcedentesPage> createState() => _ConcedentesPageState();
@@ -17,10 +27,45 @@ class ConcedentesPage extends StatefulWidget {
 
 class _ConcedentesPageState extends State<ConcedentesPage> {
   String _busca = '';
+  // Guardado para não reabrir o stream a cada letra da busca.
+  late final _concedentes = widget.repo.concedentes();
 
   void _nova() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => ConcedenteForm(repo: widget.repo)),
   );
+
+  /// As concedentes que combinam com a busca.
+  List<Concedente> _filtrar(List<Concedente> todas) {
+    final termo = _busca.trim().toLowerCase();
+    final doc = normalizar(_busca).toLowerCase();
+    return todas.where((c) {
+      if (termo.isEmpty) return true;
+      return c.razaoSocial.toLowerCase().contains(termo) ||
+          c.nomeFantasia.toLowerCase().contains(termo) ||
+          (doc.isNotEmpty && (c.documento ?? '').toLowerCase().contains(doc));
+    }).toList();
+  }
+
+  /// PD10: exporta para planilha as concedentes que estão na tela.
+  Future<void> _exportar(List<Concedente> lista) async {
+    final hoje = widget.agora();
+    try {
+      await widget.salvarArquivo!(
+        nomeArquivoConcedentes(hoje),
+        bytesCsv(concedentesCsv(lista)),
+      );
+      if (mounted) {
+        avisar(
+          context,
+          lista.length == 1
+              ? '1 concedente exportada.'
+              : '${lista.length} concedentes exportadas.',
+        );
+      }
+    } on Exception {
+      if (mounted) avisar(context, 'Não foi possível exportar.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -40,51 +85,65 @@ class _ConcedentesPageState extends State<ConcedentesPage> {
           larguraMaxima: 1200 + 2 * margem,
           child: Padding(
             padding: EdgeInsets.fromLTRB(margem, 28, margem, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                CabecalhoPagina(
-                  titulo: 'Concedentes',
-                  subtitulo:
-                      'Empresas, órgãos e profissionais que oferecem estágio.',
-                  acoes: [
-                    if (largo)
-                      FilledButton.icon(
-                        onPressed: _nova,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Nova concedente'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Expanded(
-                  child: Card(
-                    clipBehavior: Clip.antiAlias,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(16),
-                      ),
-                      side: BorderSide(color: Cores.borda),
-                    ),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: TextField(
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.search),
-                              hintText: 'Buscar por nome, CPF ou CNPJ',
-                            ),
-                            onChanged: (v) => setState(() => _busca = v),
+            child: StreamBuilder<List<Concedente>>(
+              stream: _concedentes,
+              builder: (context, snap) {
+                final todas = snap.data;
+                final lista = todas == null ? null : _filtrar(todas);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CabecalhoPagina(
+                      titulo: 'Concedentes',
+                      subtitulo: 'Empresas, órgãos e profissionais que oferecem estágio.',
+                      acoes: [
+                        if (widget.salvarArquivo != null)
+                          OutlinedButton.icon(
+                            onPressed: lista == null
+                                ? null
+                                : () => _exportar(lista),
+                            icon: const Icon(Icons.download),
+                            label: const Text('Exportar planilha'),
                           ),
-                        ),
-                        const Divider(height: 1),
-                        Expanded(child: _lista()),
+                        if (largo)
+                          FilledButton.icon(
+                            onPressed: _nova,
+                            icon: const Icon(Icons.add),
+                            label: const Text('Nova concedente'),
+                          ),
                       ],
                     ),
-                  ),
-                ),
-              ],
+                    const SizedBox(height: 24),
+                    Expanded(
+                      child: Card(
+                        clipBehavior: Clip.antiAlias,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(16),
+                          ),
+                          side: BorderSide(color: Cores.borda),
+                        ),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: TextField(
+                                decoration: const InputDecoration(
+                                  prefixIcon: Icon(Icons.search),
+                                  hintText: 'Buscar por nome, CPF ou CNPJ',
+                                ),
+                                onChanged: (v) => setState(() => _busca = v),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            Expanded(child: _lista(snap.hasError, lista)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -92,64 +151,51 @@ class _ConcedentesPageState extends State<ConcedentesPage> {
     },
   );
 
-  Widget _lista() => StreamBuilder<List<Concedente>>(
-    stream: widget.repo.concedentes(),
-    builder: (context, snap) {
-      if (snap.hasError) {
-        return const Center(child: Text('Não foi possível carregar.'));
-      }
-      final todas = snap.data;
-      if (todas == null) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      final termo = _busca.trim().toLowerCase();
-      final doc = normalizar(_busca).toLowerCase();
-      final lista = todas.where((c) {
-        if (termo.isEmpty) return true;
-        return c.razaoSocial.toLowerCase().contains(termo) ||
-            c.nomeFantasia.toLowerCase().contains(termo) ||
-            (doc.isNotEmpty && (c.documento ?? '').toLowerCase().contains(doc));
-      }).toList();
-      if (lista.isEmpty) {
-        return const Center(child: Text('Nenhuma concedente.'));
-      }
-      return ListView.separated(
-        padding: const EdgeInsets.only(bottom: 88),
-        itemCount: lista.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, i) {
-          final c = lista[i];
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 4,
+  Widget _lista(bool erro, List<Concedente>? lista) {
+    if (erro) {
+      return const Center(child: Text('Não foi possível carregar.'));
+    }
+    if (lista == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (lista.isEmpty) {
+      return const Center(child: Text('Nenhuma concedente.'));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 88),
+      itemCount: lista.length,
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (context, i) {
+        final c = lista[i];
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 4,
+          ),
+          title: NomeConcedente(
+            razaoSocial: c.razaoSocial,
+            fantasia: c.fantasiaDistinta,
+            estilo: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: Cores.marinho,
             ),
-            title: NomeConcedente(
-              razaoSocial: c.razaoSocial,
-              fantasia: c.fantasiaDistinta,
-              estilo: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: Cores.marinho,
-              ),
-              estiloFantasia: const TextStyle(color: Cores.texto),
+            estiloFantasia: const TextStyle(color: Cores.texto),
+          ),
+          subtitle: Text(
+            '${c.documentoFormatado.isEmpty ? 'sem documento' : c.documentoFormatado}'
+            ' · ${c.tipo.rotulo} · ${c.cidade}/${c.uf}',
+            style: const TextStyle(color: Cores.textoFraco),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ConcedenteForm(repo: widget.repo, concedente: c),
             ),
-            subtitle: Text(
-              '${c.documentoFormatado.isEmpty ? 'sem documento' : c.documentoFormatado}'
-              ' · ${c.tipo.rotulo} · ${c.cidade}/${c.uf}',
-              style: const TextStyle(color: Cores.textoFraco),
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    ConcedenteForm(repo: widget.repo, concedente: c),
-              ),
-            ),
-          );
-        },
-      );
-    },
-  );
+          ),
+        );
+      },
+    );
+  }
 }
 
 class ConcedenteForm extends StatefulWidget {

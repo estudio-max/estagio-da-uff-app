@@ -88,6 +88,8 @@ O sistema confere o CPF/CNPJ. Se algum número estiver errado, aparece **"CPF ou
 
 Para **corrigir** os dados de uma concedente, toque nela na lista, altere e salve.
 
+**Exportar as concedentes:** na seção **Concedentes**, o botão **Exportar planilha** salva um arquivo `.csv`, que o Excel abre, com as concedentes que estão na tela (com a busca aplicada). As colunas são razão social, nome fantasia, CPF/CNPJ, tipo, cidade, UF, ramo de atividade e e-mail.
+
 ## 6. Cadastrar um novo convênio
 
 1. Na seção **Convênios**, toque em **Novo convênio** (no computador, no alto à direita; no celular, embaixo).
