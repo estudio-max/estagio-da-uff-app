@@ -635,6 +635,57 @@ void main() {
       },
     );
 
+    testWidgets(
+      'PD06: a etapa aparece em todos os convênios, até nos vigentes',
+      (tester) async {
+        final repo = RepositorioEmMemoria(
+          concedentes: [empresa],
+          convenios: [
+            convenio('1', 'PR-001/2026', DateTime(2026), DateTime(2030)),
+            convenio('2', 'PR-002/2026', DateTime(2026), DateTime(2030)),
+            convenio('3', 'PR-003/2026', DateTime(2026), DateTime(2030)),
+          ],
+        );
+        await repo.adicionarEtapa(
+          '1',
+          Etapa(tipo: TipoEtapa.extratoEnviadoBs, data: DateTime(2026, 2, 3)),
+        );
+        // Etapa registrada antes de existir a cópia da etapa atual: a lista
+        // preenche a cópia ao abrir.
+        repo.registrarEtapaAntiga(
+          '2',
+          Etapa(tipo: TipoEtapa.analise, data: DateTime(2026, 1, 5)),
+        );
+        repo.registrarEtapaAntiga(
+          '2',
+          Etapa(tipo: TipoEtapa.termoPreparado, data: DateTime(2026, 1, 9)),
+        );
+        await abrir(
+          tester,
+          Scaffold(
+            body: ConveniosPage(repo: repo, agora: () => hoje),
+          ),
+        );
+        expect(
+          find.textContaining(
+            'Extrato de Publicação enviado para o Boletim de Serviço',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Termo de convênio preparado'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Análise da documentação'), findsNothing);
+        expect(find.text('desde 09/01/2026'), findsOneWidget);
+        expect(find.text('Nenhuma etapa registrada'), findsOneWidget);
+        final preenchido = (await repo.convenios().first).firstWhere(
+          (c) => c.id == '2',
+        );
+        expect(preenchido.etapaAtual, TipoEtapa.termoPreparado);
+      },
+    );
+
     testWidgets('PD08: exporta o que está na lista para planilha', (
       tester,
     ) async {

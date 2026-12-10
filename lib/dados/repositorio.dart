@@ -27,4 +27,9 @@ abstract class Repositorio {
   Future<String> salvarConvenio(Convenio convenio, {Convenio? anterior});
 
   Future<void> adicionarEtapa(String convenioId, Etapa etapa);
+
+  /// PD06: preenche a cópia da etapa atual nos convênios que têm etapas mas
+  /// ainda não têm a cópia (etapas registradas antes de 08/12/2026). Devolve
+  /// quantos convênios foram preenchidos.
+  Future<int> preencherEtapasAtuais();
 }
