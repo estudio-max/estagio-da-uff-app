@@ -95,6 +95,12 @@ service cloud.firestore {
       }
     }
 
+    // PD06: a lista lê as etapas de todos os convênios numa consulta só, para
+    // preencher a etapa atual dos convênios antigos. Só leitura.
+    match /{path=**}/etapas/{etapaId} {
+      allow read: if divisao();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

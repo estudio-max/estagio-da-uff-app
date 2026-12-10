@@ -54,7 +54,7 @@ O que significa cada etiqueta colorida:
 | **Com pendência** (roxo) | Em tramitação, mas parado à espera de algo (por exemplo, documento que falta). |
 | **Cancelado** (cinza) | Foi cancelado (por exemplo, cadastrado por engano). |
 
-Nos convênios em tramitação ou com pendência, a linha mostra a **etapa atual** do processo e desde quando ela está registrada.
+Em todos os convênios, a linha mostra a **etapa atual** do processo e desde quando ela está registrada, abaixo da barra da vigência. Quando o convênio ainda não tem etapa, a linha diz "Nenhuma etapa registrada"; nos convênios importados das planilhas, ainda em tramitação, aparece o texto da etapa que veio da planilha.
 
 Em cada convênio, a barra mostra quanto da vigência já passou. Quando faltam 90 dias ou menos, aparece "Vence em … dias" (em laranja a partir de 30 dias); também aparecem "Começa em … dias" e "Venceu há … dias".
 

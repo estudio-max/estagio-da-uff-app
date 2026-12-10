@@ -8,6 +8,7 @@ import {
 import {
   addDoc,
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
@@ -176,6 +177,17 @@ test('divisão registra etapa; etapa inválida é barrada; ninguém apaga', asyn
   await semar(null, 'convenios/x/etapas/e1', { etapa: 'analise', data: '2026-09-01' });
   await assertFails(deleteDoc(doc(divisao(), 'convenios/x/etapas/e1')));
   await assertFails(addDoc(collection(semPapel(), 'convenios/x/etapas'), { etapa: 'analise', data: '2026-09-01' }));
+});
+
+test('PD06: a divisão lê as etapas de todos os convênios e preenche a etapa atual', async () => {
+  await semar(null, 'convenios/x', convenio);
+  await semar(null, 'convenios/x/etapas/e1', { etapa: 'analise', data: '2026-09-01' });
+  await assertSucceeds(getDocs(collectionGroup(divisao(), 'etapas')));
+  await assertFails(getDocs(collectionGroup(semPapel(), 'etapas')));
+  await assertFails(getDocs(collectionGroup(anonimo(), 'etapas')));
+  await assertSucceeds(
+    updateDoc(doc(divisao(), 'convenios/x'), { etapa_atual: 'analise', etapa_atual_data: '2026-09-01' }),
+  );
 });
 
 // --- RF08: histórico só se acrescenta ---

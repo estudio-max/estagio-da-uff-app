@@ -307,6 +307,27 @@ void main() {
     const privado = TipoEtapa.privado;
     const publico = TipoEtapa.publico;
 
+    test('PD06: etapa mais recente, e na mesma data a que vem depois', () {
+      Etapa e(TipoEtapa t, DateTime d) => Etapa(tipo: t, data: d);
+      expect(etapaMaisRecente(const []), isNull);
+      final recente = etapaMaisRecente([
+        e(TipoEtapa.analise, DateTime(2026, 9, 3)),
+        e(TipoEtapa.documentacaoRecebida, DateTime(2026, 9)),
+      ]);
+      expect(recente!.tipo, TipoEtapa.analise);
+      // Mesma data, registradas fora de ordem: vale a posterior no percurso.
+      final mesmoDia = etapaMaisRecente([
+        e(TipoEtapa.assinaturaConcedente, DateTime(2026, 9, 5, 10)),
+        e(TipoEtapa.termoPreparado, DateTime(2026, 9, 5, 8)),
+      ]);
+      expect(mesmoDia!.tipo, TipoEtapa.assinaturaConcedente);
+      final publica = etapaMaisRecente([
+        e(TipoEtapa.analise, DateTime(2026, 9, 5)),
+        e(TipoEtapa.documentacaoIncluida, DateTime(2026, 9, 5)),
+      ]);
+      expect(publica!.tipo, TipoEtapa.analise);
+    });
+
     test('percurso privado: as 16 etapas enviadas em 07/12/2026', () {
       expect(privado.map((e) => e.rotulo), [
         'Documentação recebida',

@@ -650,6 +650,23 @@ Convenio comEtapaRegistrada(Convenio c, Etapa nova) {
   return c.copyWith(etapaAtual: nova.tipo, etapaAtualData: soData(nova.data));
 }
 
+/// A etapa em que o processo está: a de data mais recente; na mesma data, a
+/// que vem depois no percurso (PD06). Usada para preencher a cópia da etapa
+/// atual nos convênios que têm etapas mas ainda não têm a cópia.
+Etapa? etapaMaisRecente(Iterable<Etapa> etapas) {
+  int ordem(TipoEtapa t) {
+    final i = TipoEtapa.privado.indexOf(t);
+    return i >= 0 ? i : TipoEtapa.publico.indexOf(t);
+  }
+
+  Etapa? atual;
+  for (final e in etapas) {
+    final r = atual == null ? 1 : soData(e.data).compareTo(soData(atual.data));
+    if (r > 0 || (r == 0 && ordem(e.tipo) >= ordem(atual!.tipo))) atual = e;
+  }
+  return atual;
+}
+
 /// RF05: faixas do filtro "vence em" (as mesmas antecedências da D3).
 const faixasVencimento = [30, 90, 180, 365];
 

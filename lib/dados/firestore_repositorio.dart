@@ -175,4 +175,38 @@ class FirestoreRepositorio implements Repositorio {
           }))
         .commit();
   }
+
+  @override
+  Future<int> preencherEtapasAtuais() async {
+    final convenios = await _convenios.get();
+    final semCopia = {
+      for (final d in convenios.docs)
+        if (d.data()['etapa_atual'] == null) d.id,
+    };
+    if (semCopia.isEmpty) return 0;
+    // Uma leitura só, com as etapas de todos os convênios.
+    final etapas = await _db.collectionGroup('etapas').get();
+    final porConvenio = <String, List<Etapa>>{};
+    for (final d in etapas.docs) {
+      final convenio = d.reference.parent.parent;
+      if (convenio == null || convenio.parent.id != 'convenios') continue;
+      if (!semCopia.contains(convenio.id)) continue;
+      (porConvenio[convenio.id] ??= []).add(Etapa.fromMap(d.data()));
+    }
+    var preenchidos = 0;
+    for (final MapEntry(key: id, value: lista) in porConvenio.entries) {
+      final etapa = etapaMaisRecente(lista)!;
+      try {
+        await _convenios.doc(id).update({
+          'etapa_atual': etapa.tipo.valor,
+          'etapa_atual_data': dataIso(soData(etapa.data)),
+        });
+        preenchidos++;
+      } on FirebaseException {
+        // Convênio que não passa nas regras (dado antigo incompleto) fica
+        // como está; o detalhe dele continua mostrando as etapas.
+      }
+    }
+    return preenchidos;
+  }
 }

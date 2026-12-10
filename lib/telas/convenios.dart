@@ -36,6 +36,15 @@ class _ConveniosPageState extends State<ConveniosPage> {
   late final _concedentes = widget.repo.concedentes();
   late final _convenios = widget.repo.convenios();
 
+  @override
+  void initState() {
+    super.initState();
+    // PD06: convênios com etapas registradas antes da cópia da etapa atual
+    // ganham a cópia; a lista se atualiza sozinha pelo stream. Se falhar, a
+    // lista só fica sem a etapa desses convênios.
+    widget.repo.preencherEtapasAtuais().catchError((_) => 0);
+  }
+
   void _novo() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => ConvenioForm(repo: widget.repo)),
   );
@@ -538,10 +547,10 @@ class _LinhaConvenio extends StatelessWidget {
     final fim = c.fimVigencia;
     final prazo = prazoConvenio(c, hoje);
     final fracao = fracaoVigencia(c, hoje);
-    // PD06: em que etapa está o processo que ainda não foi concluído.
+    // PD06: em que etapa está o processo, em todos os convênios.
     final emAndamento =
         vigencia == Vigencia.emTramitacao || vigencia == Vigencia.comPendencia;
-    final etapa = emAndamento ? c.etapaAtual : null;
+    final etapa = c.etapaAtual;
     final identificacao = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -592,7 +601,9 @@ class _LinhaConvenio extends StatelessWidget {
               color: prazo.urgente ? Cores.alertaTexto : Cores.textoFraco,
             ),
           ),
-        ] else if (etapa != null) ...[
+        ],
+        if (fracao != null || prazo != null) const SizedBox(height: 8),
+        if (etapa != null) ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -628,14 +639,19 @@ class _LinhaConvenio extends StatelessWidget {
                 style: const TextStyle(fontSize: 12, color: Cores.textoFraco),
               ),
             ),
-        ] else if (emAndamento && c.observacoesInternas.isNotEmpty) ...[
+        ] else if (emAndamento && c.observacoesInternas.isNotEmpty)
+          // Convênio importado das planilhas: a etapa veio como texto.
           Text(
             c.observacoesInternas,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 13, color: Cores.textoFraco),
+          )
+        else
+          const Text(
+            'Nenhuma etapa registrada',
+            style: TextStyle(fontSize: 13, color: Cores.textoFraco),
           ),
-        ],
       ],
     );
     return InkWell(
@@ -672,10 +688,8 @@ class _LinhaConvenio extends StatelessWidget {
                       SeloVigencia(vigencia),
                     ],
                   ),
-                  if (fracao != null || prazo != null || etapa != null) ...[
-                    const SizedBox(height: 10),
-                    andamento,
-                  ],
+                  const SizedBox(height: 10),
+                  andamento,
                 ],
               ),
       ),

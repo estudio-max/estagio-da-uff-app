@@ -19,6 +19,11 @@ class RepositorioEmMemoria implements Repositorio {
   final _mudou = StreamController<void>.broadcast();
   var _seq = 0;
 
+  /// Etapa gravada antes de existir a cópia da etapa atual (PD06): não
+  /// atualiza o convênio.
+  void registrarEtapaAntiga(String convenioId, Etapa etapa) =>
+      (_etapas[convenioId] ??= []).add(etapa);
+
   /// Registro gravado fora do app (ex.: pela importação do Drupal).
   void registrarHistorico(String convenioId, RegistroHistorico r) =>
       (_historico[convenioId] ??= []).insert(0, r);
@@ -118,5 +123,22 @@ class RepositorioEmMemoria implements Repositorio {
     final i = _convenios.indexWhere((c) => c.id == convenioId);
     if (i >= 0) _convenios[i] = comEtapaRegistrada(_convenios[i], etapa);
     _mudou.add(null);
+  }
+
+  @override
+  Future<int> preencherEtapasAtuais() async {
+    var preenchidos = 0;
+    for (var i = 0; i < _convenios.length; i++) {
+      final c = _convenios[i];
+      final etapa = etapaMaisRecente(_etapas[c.id] ?? const []);
+      if (c.etapaAtual != null || etapa == null) continue;
+      _convenios[i] = c.copyWith(
+        etapaAtual: etapa.tipo,
+        etapaAtualData: soData(etapa.data),
+      );
+      preenchidos++;
+    }
+    if (preenchidos > 0) _mudou.add(null);
+    return preenchidos;
   }
 }
