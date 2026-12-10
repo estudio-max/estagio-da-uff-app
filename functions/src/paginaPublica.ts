@@ -313,7 +313,8 @@ const ESTILO_LISTA = `
   .item .nome { font-weight: 600; color: var(--marinho); text-decoration: none; }
   .item .nome::after { content: ""; position: absolute; inset: 0; }
   .item:hover .nome { text-decoration: underline; }
-  .item .fantasia, .item .linha { display: block; }
+  .item .razao, .item .fantasia, .item .linha { display: block; }
+  .item .rotulo { font-size: 13px; font-weight: 400; color: var(--fraco); }
   .item .fantasia { font-size: 14px; color: var(--texto); }
   .item .linha { margin-top: 2px; font-size: 13px; color: var(--fraco); font-variant-numeric: tabular-nums; }
   .item .linha .icone { margin-right: 2px; }
@@ -438,12 +439,15 @@ function linha(c: ConvenioPublico, hoje: string): string {
   const k = c.concedente;
   const doc = documentoPublico(k.documento);
   const a = andamento(c, hoje);
-  // Razão social sempre, com o nome fantasia logo abaixo quando houver.
-  const fantasia = k.nome_fantasia ? `\n        <span class="fantasia">${esc(k.nome_fantasia)}</span>` : '';
+  // Razão social sempre, com o nome fantasia logo abaixo quando houver, cada um com o
+  // rótulo do campo para que o leitor saiba qual dos dois nomes está lendo.
+  const fantasia = k.nome_fantasia
+    ? `\n        <span class="fantasia"><span class="rotulo">Nome fantasia:</span> ${esc(k.nome_fantasia)}</span>`
+    : '';
   const prazo = a.prazo ? `\n        <span class="prazo${a.urgente ? ' urgente' : ''}">${a.prazo}</span>` : '';
   return `    <li class="item">
       <div class="item-id">
-        <a class="nome" href="${linkDetalhe(c)}">${esc(k.razao_social)}</a>${fantasia}
+        <span class="razao"><span class="rotulo">Razão social:</span> <a class="nome" href="${linkDetalhe(c)}">${esc(k.razao_social)}</a></span>${fantasia}
         <span class="linha">Nº ${esc(c.numero)}${doc ? ` · <span class="doc">${doc}</span>` : ''}</span>${
           c.numero_instituicao_publica
             ? `\n        <span class="linha">Nº na instituição pública: ${esc(c.numero_instituicao_publica)}</span>`
@@ -620,6 +624,8 @@ export function renderDetalhe(c: ConvenioPublico | undefined, hoje: string): Res
       : '',
   ].filter(Boolean);
   const dadosConcedente = [
+    item('Razão social', esc(k.razao_social)),
+    k.nome_fantasia ? item('Nome fantasia', esc(k.nome_fantasia)) : '',
     doc ? item('CNPJ', doc.replace(/^CNPJ /, '')) : '',
     item('Tipo da instituição', esc(rotuloTipo(k.tipo))),
     k.ramo_atividade ? item('Ramo de atividade', esc(k.ramo_atividade)) : '',

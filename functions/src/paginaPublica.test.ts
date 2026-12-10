@@ -324,11 +324,27 @@ test('razão social sempre, nome fantasia abaixo dela quando houver', () => {
     assert.ok(razao >= 0, 'razão social');
     assert.ok(fantasia > razao, 'nome fantasia abaixo da razão social');
   }
-  assert.ok(lista.includes('<span class="fantasia">AlfaTec</span>'));
+  assert.ok(lista.includes('<span class="fantasia"><span class="rotulo">Nome fantasia:</span> AlfaTec</span>'));
   // Sem nome fantasia, só a razão social, sem linha vazia.
   assert.ok(detalhe([com, sem], sem).includes('Beta Saúde S.A.'));
   assert.ok(!detalhe([com, sem], sem).includes('Nome fantasia'));
   assert.equal(lista.match(/class="fantasia"/g)?.length, 1);
+});
+
+test('razão social e nome fantasia aparecem com o nome do campo, não só o valor', () => {
+  const com = convenio(concedente('11222333000181', { razao_social: 'Alfa Tecnologia Ltda', nome_fantasia: 'AlfaTec' }));
+  const sem = convenio(concedente('12ABC34501DE35', { razao_social: 'Beta Saúde S.A.' }), 'PR-2/2026');
+  const lista = pagina([com, sem]);
+  assert.match(lista, /<span class="rotulo">Razão social:<\/span> <a class="nome" [^>]*>Alfa Tecnologia Ltda<\/a>/);
+  assert.match(lista, /<span class="rotulo">Razão social:<\/span> <a class="nome" [^>]*>Beta Saúde S\.A\.<\/a>/);
+  assert.equal(lista.match(/Nome fantasia:<\/span>/g)?.length, 1);
+  const html = detalhe([com, sem], com);
+  assert.ok(html.includes('<dt>Razão social</dt><dd>Alfa Tecnologia Ltda</dd>'));
+  assert.ok(html.includes('<dt>Nome fantasia</dt><dd>AlfaTec</dd>'));
+  // Sem nome fantasia, o detalhe mostra só a razão social, sem item vazio.
+  const semFantasia = detalhe([com, sem], sem);
+  assert.ok(semFantasia.includes('<dt>Razão social</dt><dd>Beta Saúde S.A.</dd>'));
+  assert.ok(!semFantasia.includes('<dt>Nome fantasia</dt>'));
 });
 
 test('paginação mantém os filtros', () => {
