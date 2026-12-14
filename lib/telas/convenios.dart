@@ -32,6 +32,8 @@ class _ConveniosPageState extends State<ConveniosPage> {
   String _busca = '';
   Vigencia? _filtro;
   int? _venceEm;
+  int _pagina = 1;
+  final _rolagem = ScrollController();
   // Guardados para não reabrir os streams a cada busca ou filtro.
   late final _concedentes = widget.repo.concedentes();
   late final _convenios = widget.repo.convenios();
@@ -43,6 +45,23 @@ class _ConveniosPageState extends State<ConveniosPage> {
     // ganham a cópia; a lista se atualiza sozinha pelo stream. Se falhar, a
     // lista só fica sem a etapa desses convênios.
     widget.repo.preencherEtapasAtuais().catchError((_) => 0);
+  }
+
+  @override
+  void dispose() {
+    _rolagem.dispose();
+    super.dispose();
+  }
+
+  /// Muda busca ou filtro e volta à primeira página.
+  void _filtrar(VoidCallback mudar) => setState(() {
+    mudar();
+    _pagina = 1;
+  });
+
+  void _irPara(int pagina) {
+    setState(() => _pagina = pagina);
+    if (_rolagem.hasClients) _rolagem.jumpTo(0);
   }
 
   void _novo() => Navigator.of(context).push(
@@ -150,6 +169,8 @@ class _ConveniosPageState extends State<ConveniosPage> {
                     ),
                   );
 
+              final pagina = paginar(lista, _pagina);
+
               Widget resumo(
                 String rotulo,
                 int valor,
@@ -167,6 +188,7 @@ class _ConveniosPageState extends State<ConveniosPage> {
               );
 
               return CustomScrollView(
+                controller: _rolagem,
                 slivers: [
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(margem, 28, margem, 0),
@@ -201,7 +223,7 @@ class _ConveniosPageState extends State<ConveniosPage> {
                               selecionado:
                                   _filtro == Vigencia.vigente &&
                                   _venceEm == null,
-                              aoTocar: () => setState(() {
+                              aoTocar: () => _filtrar(() {
                                 _filtro = Vigencia.vigente;
                                 _venceEm = null;
                               }),
@@ -214,7 +236,7 @@ class _ConveniosPageState extends State<ConveniosPage> {
                               selecionado:
                                   _venceEm == faixasVencimento.first &&
                                   _filtro == null,
-                              aoTocar: () => setState(() {
+                              aoTocar: () => _filtrar(() {
                                 _filtro = null;
                                 _venceEm = faixasVencimento.first;
                               }),
@@ -224,7 +246,7 @@ class _ConveniosPageState extends State<ConveniosPage> {
                               contagem[Vigencia.emTramitacao]!,
                               corVigencia(Vigencia.emTramitacao),
                               selecionado: _filtro == Vigencia.emTramitacao,
-                              aoTocar: () => setState(() {
+                              aoTocar: () => _filtrar(() {
                                 _filtro = Vigencia.emTramitacao;
                                 _venceEm = null;
                               }),
@@ -234,7 +256,7 @@ class _ConveniosPageState extends State<ConveniosPage> {
                               contagem[Vigencia.vencido]!,
                               corVigencia(Vigencia.vencido),
                               selecionado: _filtro == Vigencia.vencido,
-                              aoTocar: () => setState(() {
+                              aoTocar: () => _filtrar(() {
                                 _filtro = Vigencia.vencido;
                                 _venceEm = null;
                               }),
@@ -247,9 +269,9 @@ class _ConveniosPageState extends State<ConveniosPage> {
                           contagem: contagem,
                           filtro: _filtro,
                           venceEm: _venceEm,
-                          aoBuscar: (v) => setState(() => _busca = v),
-                          aoFiltrar: (v) => setState(() => _filtro = v),
-                          aoVencer: (d) => setState(() => _venceEm = d),
+                          aoBuscar: (v) => _filtrar(() => _busca = v),
+                          aoFiltrar: (v) => _filtrar(() => _filtro = v),
+                          aoVencer: (d) => _filtrar(() => _venceEm = d),
                         ),
                       ],
                     ),
@@ -271,30 +293,48 @@ class _ConveniosPageState extends State<ConveniosPage> {
                     SliverPadding(
                       padding: EdgeInsets.symmetric(horizontal: margem),
                       sliver: SliverList.builder(
-                        itemCount: lista.length,
-                        itemBuilder: (context, i) => _Moldura(
-                          ultimo: i == lista.length - 1,
-                          child: _LinhaConvenio(
-                            c: lista[i],
-                            nomes: nomes[lista[i].id]!,
-                            hoje: hoje,
-                            largo: largo,
-                            aoTocar: () => _abrir(lista[i]),
-                          ),
-                        ),
+                        itemCount: pagina.itens.length,
+                        itemBuilder: (context, i) {
+                          final c = pagina.itens[i];
+                          return _Moldura(
+                            ultimo: i == pagina.itens.length - 1,
+                            child: _LinhaConvenio(
+                              c: c,
+                              nomes: nomes[c.id]!,
+                              hoje: hoje,
+                              largo: largo,
+                              aoTocar: () => _abrir(c),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(margem, 12, margem, 96),
-                      child: Text(
-                        lista.length == 1
-                            ? '1 convênio'
-                            : '${lista.length} convênios',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Cores.textoFraco,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lista.length == 1
+                                ? '1 convênio'
+                                : '${lista.length} convênios',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Cores.textoFraco,
+                            ),
+                          ),
+                          if (pagina.paginas > 1) ...[
+                            const SizedBox(height: 12),
+                            Center(
+                              child: Paginacao(
+                                pagina: pagina.pagina,
+                                paginas: pagina.paginas,
+                                aoMudar: _irPara,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
