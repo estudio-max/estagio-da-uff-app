@@ -109,20 +109,25 @@ Future<void> main() async {
       sincronizarPapel: _sincronizarPapel,
       painel: FunctionsPainel(_functions),
       salvarArquivo: _salvarRelatorio,
-      telasImportacao: {
-        'Planilhas da Divisão (2022 em diante)': (_) => ImportacaoPage(
-          fonte: FonteImportacao.planilhas,
-          importador: FunctionsImportadorPlanilhas(_functions),
-          escolherArquivos: _escolherArquivos,
-          salvarRelatorio: _salvarRelatorio,
-        ),
-        'Página do estagio.uff.br (XML)': (_) => ImportacaoPage(
-          fonte: FonteImportacao.site,
-          importador: FunctionsImportador(_functions),
-          escolherArquivos: _escolherArquivos,
-          salvarRelatorio: _salvarRelatorio,
-        ),
-      },
+      // A planilha da Divisão foi importada no estagiosuff em 14/12/2026: a
+      // importação sai do app publicado e fica só no emulador, para testes.
+      // As Functions continuam publicadas (só a claim `divisao` as chama).
+      telasImportacao: _nuvem
+          ? const {}
+          : {
+              'Planilhas da Divisão (2022 em diante)': (_) => ImportacaoPage(
+                fonte: FonteImportacao.planilhas,
+                importador: FunctionsImportadorPlanilhas(_functions),
+                escolherArquivos: _escolherArquivos,
+                salvarRelatorio: _salvarRelatorio,
+              ),
+              'Página do estagio.uff.br (XML)': (_) => ImportacaoPage(
+                fonte: FonteImportacao.site,
+                importador: FunctionsImportador(_functions),
+                escolherArquivos: _escolherArquivos,
+                salvarRelatorio: _salvarRelatorio,
+              ),
+            },
       repo: FirestoreRepositorio(
         FirebaseFirestore.instance,
         FirebaseAuth.instance,
