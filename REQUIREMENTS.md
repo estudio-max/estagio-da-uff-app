@@ -204,6 +204,7 @@ A Divisão testou o protótipo publicado no `estagiosuff` (a tela anexa é de 24
 | PD08 | Exportar para planilha os dados registrados no sistema (além de importar, RF07). | RF07 | Implementado em 05/12/2026 (CSV que o Excel abre, com o que está filtrado na tela) |
 | PD09 | Aproveitar o e-mail automático que o SEI manda à Divisão quando o usuário externo abre o processo (traz nº do processo, nome completo e e-mail do usuário externo) para preencher o convênio. | D1; integração com SEI está fora do escopo atual (seção 7) | Pendente, Fase 2 ou depois |
 | PD10 | Exportar para planilha também as concedentes, na página das concedentes, como a lista de convênios (PD08). Pedido de 08/12/2026, depois da publicação. | RF07; PD08 | Implementado em 08/12/2026 (CSV que o Excel abre, com as concedentes da busca; colunas na ordem do cadastro: razão social, nome fantasia, CPF/CNPJ, tipo, cidade, UF, ramo de atividade e e-mail) |
+| PD11 | Listas de convênios e de concedentes em páginas de 50, como a página pública, porque a lista ficou lenta com os dados reais. Pedido do João em 14/12/2026. | RNF05; PD08, PD10 | Implementado em 14/12/2026 ("← Anterior", "Página X de Y" e "Próxima →" no fim da lista; busca e filtros voltam à página 1; resumos, contagens e planilha exportada continuam com a lista toda) |
 
 **Página pública (`/convenios`)**
 

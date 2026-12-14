@@ -27,6 +27,20 @@ class ConcedentesPage extends StatefulWidget {
 
 class _ConcedentesPageState extends State<ConcedentesPage> {
   String _busca = '';
+  int _pagina = 1;
+  final _rolagem = ScrollController();
+
+  @override
+  void dispose() {
+    _rolagem.dispose();
+    super.dispose();
+  }
+
+  void _irPara(int pagina) {
+    setState(() => _pagina = pagina);
+    if (_rolagem.hasClients) _rolagem.jumpTo(0);
+  }
+
   // Guardado para não reabrir o stream a cada letra da busca.
   late final _concedentes = widget.repo.concedentes();
 
@@ -132,7 +146,10 @@ class _ConcedentesPageState extends State<ConcedentesPage> {
                                   prefixIcon: Icon(Icons.search),
                                   hintText: 'Buscar por nome, CPF ou CNPJ',
                                 ),
-                                onChanged: (v) => setState(() => _busca = v),
+                                onChanged: (v) => setState(() {
+                                  _busca = v;
+                                  _pagina = 1;
+                                }),
                               ),
                             ),
                             const Divider(height: 1),
@@ -161,12 +178,25 @@ class _ConcedentesPageState extends State<ConcedentesPage> {
     if (lista.isEmpty) {
       return const Center(child: Text('Nenhuma concedente.'));
     }
+    final pagina = paginar(lista, _pagina);
     return ListView.separated(
+      controller: _rolagem,
       padding: const EdgeInsets.only(bottom: 88),
-      itemCount: lista.length,
+      // Com mais de uma página, o último item é a navegação entre elas.
+      itemCount: pagina.itens.length + (pagina.paginas > 1 ? 1 : 0),
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, i) {
-        final c = lista[i];
+        if (i == pagina.itens.length) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Paginacao(
+              pagina: pagina.pagina,
+              paginas: pagina.paginas,
+              aoMudar: _irPara,
+            ),
+          );
+        }
+        final c = pagina.itens[i];
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 20,

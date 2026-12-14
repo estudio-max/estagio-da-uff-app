@@ -132,6 +132,105 @@ void main() {
     });
   });
 
+  group('páginas de 50, como a página pública', () {
+    Future<void> rolarAte(WidgetTester tester, Finder alvo) =>
+        tester.scrollUntilVisible(
+          alvo,
+          400,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+    testWidgets('a lista de convênios mostra 50 por página', (tester) async {
+      // Do mais novo (PR-119) ao mais antigo (PR-000), pelo início.
+      final repo = RepositorioEmMemoria(
+        concedentes: [empresa],
+        convenios: [
+          for (var i = 0; i < 120; i++)
+            convenio(
+              '$i',
+              'PR-${i.toString().padLeft(3, '0')}',
+              DateTime(2020).add(Duration(days: i)),
+              DateTime(2030),
+            ),
+        ],
+      );
+      List<int>? exportado;
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConveniosPage(
+            repo: repo,
+            agora: () => hoje,
+            salvarArquivo: (_, b) async => exportado = b,
+          ),
+        ),
+      );
+      expect(find.textContaining('PR-119 ·'), findsOneWidget);
+      await rolarAte(tester, find.text('Página 1 de 3'));
+      expect(find.text('120 convênios'), findsOneWidget);
+      expect(find.textContaining('PR-070 ·'), findsOneWidget);
+      expect(find.textContaining('PR-069 ·'), findsNothing);
+      expect(find.text('← Anterior'), findsNothing);
+
+      await tester.tap(find.text('Próxima →'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('PR-069 ·'), findsOneWidget);
+      await rolarAte(tester, find.text('Página 2 de 3'));
+      expect(find.text('← Anterior'), findsOneWidget);
+
+      final busca = find.byType(TextField);
+      await tester.scrollUntilVisible(
+        find.text('Exportar planilha'),
+        -400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      // Na página 2, a planilha leva a lista toda, não só a página.
+      await tester.tap(find.text('Exportar planilha'));
+      await tester.pumpAndSettle();
+      final csv = utf8.decode(exportado!, allowMalformed: true);
+      expect(csv, contains('PR-000'));
+      expect(csv, contains('PR-119'));
+
+      // A busca volta à primeira página.
+      await tester.enterText(busca, 'PR-0');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('PR-099 ·'), findsOneWidget);
+      await rolarAte(tester, find.text('Página 1 de 2'));
+      expect(find.text('100 convênios'), findsOneWidget);
+    });
+
+    testWidgets('a lista de concedentes mostra 50 por página', (tester) async {
+      final repo = RepositorioEmMemoria(
+        concedentes: [
+          for (var i = 0; i < 60; i++)
+            Concedente(
+              id: 'k$i',
+              documento: '',
+              razaoSocial: 'Concedente ${i.toString().padLeft(2, '0')}',
+              nomeFantasia: '',
+              tipo: TipoConcedente.privada,
+              uf: 'RJ',
+              cidade: 'Niterói',
+            ),
+        ],
+      );
+      await abrir(tester, Scaffold(body: ConcedentesPage(repo: repo)));
+      await tester.scrollUntilVisible(
+        find.text('Página 1 de 2'),
+        400,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Concedente 49'), findsOneWidget);
+      expect(find.text('Concedente 50'), findsNothing);
+
+      await tester.tap(find.text('Próxima →'));
+      await tester.pumpAndSettle();
+      expect(find.text('Concedente 50'), findsOneWidget);
+      expect(find.text('Concedente 59'), findsOneWidget);
+      expect(find.text('Página 2 de 2'), findsOneWidget);
+    });
+  });
+
   group('razão social e nome fantasia', () {
     final semFantasia = Concedente(
       id: 'c2',

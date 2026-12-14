@@ -378,3 +378,69 @@ void avisar(BuildContext context, String mensagem) {
       SnackBar(content: Text(mensagem), behavior: SnackBarBehavior.floating),
     );
 }
+
+/// Itens por página nas listas do app, como na página pública (`POR_PAGINA`).
+const porPagina = 50;
+
+/// A página [pagina] (a partir de 1) de [lista], em páginas de [tamanho].
+/// Página fora do intervalo (a lista encolheu com a busca) vira a última.
+({List<T> itens, int pagina, int paginas}) paginar<T>(
+  List<T> lista,
+  int pagina, {
+  int tamanho = porPagina,
+}) {
+  final paginas = lista.isEmpty ? 1 : (lista.length + tamanho - 1) ~/ tamanho;
+  final atual = pagina.clamp(1, paginas);
+  final inicio = (atual - 1) * tamanho;
+  return (
+    itens: lista.sublist(inicio, (inicio + tamanho).clamp(0, lista.length)),
+    pagina: atual,
+    paginas: paginas,
+  );
+}
+
+/// "← Anterior", "Página X de Y" e "Próxima →", como na página pública.
+/// Com uma página só, não aparece.
+class Paginacao extends StatelessWidget {
+  const Paginacao({
+    required this.pagina,
+    required this.paginas,
+    required this.aoMudar,
+    super.key,
+  });
+
+  final int pagina;
+  final int paginas;
+  final ValueChanged<int> aoMudar;
+
+  @override
+  Widget build(BuildContext context) {
+    if (paginas <= 1) return const SizedBox.shrink();
+    return Semantics(
+      container: true,
+      label: 'Páginas',
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          if (pagina > 1)
+            OutlinedButton(
+              onPressed: () => aoMudar(pagina - 1),
+              child: const Text('← Anterior'),
+            ),
+          Text(
+            'Página $pagina de $paginas',
+            style: const TextStyle(color: Cores.textoFraco),
+          ),
+          if (pagina < paginas)
+            OutlinedButton(
+              onPressed: () => aoMudar(pagina + 1),
+              child: const Text('Próxima →'),
+            ),
+        ],
+      ),
+    );
+  }
+}
