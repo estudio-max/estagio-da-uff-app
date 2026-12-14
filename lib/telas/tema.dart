@@ -29,10 +29,6 @@ abstract final class Cores {
   static const alerta = Color(0xFFC2410C);
   static const alertaTexto = Color(0xFF8A2E08);
   static const alertaFundo = Color(0xFFFFF4EC);
-
-  /// Faixa da demonstração.
-  static const avisoFundo = Color(0xFFFFF3DC);
-  static const avisoTexto = Color(0xFF6B4100);
 }
 
 const fonteTitulos = 'Exo 2';
