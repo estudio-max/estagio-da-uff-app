@@ -10,6 +10,7 @@ import {
   normalizarCodigo,
   planejarImportacaoPlanilhas,
   relatorioPlanilhasCsv,
+  separarEmails,
   situacaoPrivado,
   tipoConcedente,
 } from './importacaoPlanilhas.js';
@@ -134,7 +135,7 @@ test('código do convênio', () => {
 });
 
 test('tipo da concedente (RN05)', () => {
-  const linha = (modelo: 'privado' | 'publico', tipo: string) => ({ modelo, tipo }) as LinhaPlanilha;
+  const linha = (modelo: 'privado' | 'publico' | 'esqueleto', tipo: string) => ({ modelo, tipo }) as LinhaPlanilha;
   const casos: [LinhaPlanilha, string | null][] = [
     [linha('privado', 'PRIVADA'), 'privada'],
     [linha('privado', 'PRIIVADA'), 'privada'],
@@ -156,6 +157,11 @@ test('tipo da concedente (RN05)', () => {
     [linha('publico', ''), 'publica'],
     [linha('publico', 'AUTARQUIA FEDERAL'), 'publica'],
     [linha('publico', 'FUNDAÇÃO PRIVADA'), 'privada'],
+    // Rótulos do app (a exportação os escreve assim) e textos da planilha esqueleto.
+    [linha('esqueleto', 'Instituição Privada'), 'privada'],
+    [linha('esqueleto', 'Instituição Pública'), 'publica'],
+    [linha('esqueleto', 'privada'), 'privada'],
+    [linha('esqueleto', 'Instituição de Ensino Superior e/ou Técnico Profissionalizante'), 'ensino'],
   ];
   for (const [l, esperado] of casos) assert.equal(tipoConcedente(l), esperado, l.tipo);
 });
@@ -401,4 +407,124 @@ test('relatório CSV abre no Excel e escapa o separador', () => {
   });
   assert.ok(csv.startsWith('﻿situação;origem;concedente;motivo\r\n'));
   assert.ok(csv.includes('rejeitado;Privados 2024, linha 2;"Fictícia; Ltda";x'));
+});
+
+// ---------- Formato esqueleto (planilha única da Divisão, 14/12/2026) ----------
+
+const esqueleto = (extra: Record<string, unknown> = {}) => ({
+  Solicitante: 'Fulano Fictício',
+  'E-mail do usuário externo': 'fulano@ficticia.com.br',
+  'N° do processo SEI': '23069.000010/2024-11',
+  'Data de abertura no SEI': data('2024-01-15'),
+  'N° do convênio': 'PR-010/2024',
+  'Razão Social': 'Empresa Esqueleto Ltda',
+  CNPJ: '11.222.333/0001-81',
+  'Data de início': data('2024-02-01'),
+  'Data de término': data('2029-01-31'),
+  Tipo: 'PRIVADA',
+  Cidade: 'Niterói',
+  UF: 'RJ',
+  'N° Resolução CEPEX': '123/2024',
+  Curso: 'DIREITO',
+  'Curso #2': 'ADMINISTRAÇÃO',
+  'E-mail adicional': 'rh@ficticia.com.br',
+  'E-mail adicional #2': 'estagio@ficticia.com.br',
+  ...extra,
+});
+
+test('esqueleto: aba reconhecida pela coluna "N° do convênio", com qualquer nome', async () => {
+  const leitura = await lerPlanilhas([
+    await planilhaFicticia({ esqueleto: { aba: 'Plan1', linhas: [esqueleto()] }, outras: ['Plan2'] }),
+  ]);
+  assert.deepEqual(leitura.abasIgnoradas, ['Plan2']);
+  const [l] = leitura.linhas;
+  assert.equal(l.modelo, 'esqueleto');
+  assert.equal(l.ano, 2024); // do nº do convênio
+  assert.equal(l.codigo, 'PR-010/2024');
+  assert.equal(l.processo, '23069.000010/2024-11'); // "N°" com o sinal de grau
+  assert.equal(l.resolucao, '123/2024');
+  assert.equal(l.tipo, 'PRIVADA'); // "Tipo" aqui é a natureza, não novo ou renovação
+  assert.equal(l.instrumento, '');
+  assert.equal(l.dataAberturaSei, '2024-01-15');
+  assert.deepEqual(l.cursos, ['DIREITO', 'ADMINISTRAÇÃO']);
+  assert.deepEqual(l.emailsAdicionais, ['rh@ficticia.com.br', 'estagio@ficticia.com.br']);
+});
+
+test('esqueleto: nº e datas → concluído, com os campos da PD01 e da PD03', async () => {
+  const { estado, relatorio } = await planejar({ esqueleto: { aba: 'Plan1', linhas: [esqueleto()] } });
+  const c = porNumero(estado, 'PR-010/2024');
+  assert.equal(c?.situacao, 'finalizado');
+  assert.equal(c?.origem, 'concedente');
+  assert.equal(c?.solicitante, 'Fulano Fictício');
+  assert.equal(c?.email_usuario_externo, 'fulano@ficticia.com.br');
+  assert.equal(c?.data_abertura_sei, '2024-01-15');
+  assert.deepEqual(c?.emails_adicionais, ['rh@ficticia.com.br', 'estagio@ficticia.com.br']);
+  assert.equal(c?.resolucao_cep, '123/2024');
+  // Cursos em texto livre ficam nas observações; o campo Cursos é só da lista da UFF (D32).
+  assert.equal(c?.cursos, undefined);
+  assert.match(c?.observacoes_internas as string, /^Planilha: cursos: DIREITO; ADMINISTRAÇÃO$/m);
+  assert.equal(relatorio.avisos.length, 0, motivos(relatorio.avisos));
+});
+
+test('esqueleto: sem nº ou sem datas fica em tramitação; sem Resolução CEPEX gera aviso', async () => {
+  const { estado, relatorio } = await planejar({
+    esqueleto: {
+      aba: 'Plan1',
+      linhas: [
+        esqueleto({ 'N° do convênio': '', 'N° do processo SEI': '23069.000011/2026-11', CNPJ: CNPJ[1] }),
+        esqueleto({ 'N° do convênio': 'PR-012/2025', 'Data de término': null, CNPJ: CNPJ[2], 'N° do processo SEI': '' }),
+        esqueleto({ 'N° do convênio': 'PR-013/2025', 'N° Resolução CEPEX': '', CNPJ: CNPJ[3], 'N° do processo SEI': '' }),
+      ],
+    },
+  });
+  const situacoes = convenios(estado).map((c) => [c.numero, c.situacao]);
+  assert.deepEqual(situacoes, [
+    ['', 'em_tramitacao'],
+    ['PR-012/2025', 'em_tramitacao'],
+    ['PR-013/2025', 'finalizado'],
+  ]);
+  assert.match(motivos(relatorio.avisos), /só uma das datas preenchida/);
+  assert.match(motivos(relatorio.avisos), /sem Nº da Resolução CEPEX; entrou como concluído/);
+});
+
+test('esqueleto: e-mails inválidos ficam de fora, com aviso', async () => {
+  const { estado, relatorio } = await planejar({
+    esqueleto: {
+      aba: 'Plan1',
+      linhas: [esqueleto({ 'E-mail do usuário externo': 'fulano arroba', 'E-mail adicional #2': 'sem-arroba', 'E-mail adicional #3': 'a@b.com, c@d.com // E@F.COM' })],
+    },
+  });
+  const c = porNumero(estado, 'PR-010/2024');
+  assert.equal(c?.email_usuario_externo, undefined);
+  assert.deepEqual(c?.emails_adicionais, ['rh@ficticia.com.br', 'a@b.com', 'c@d.com', 'E@F.COM']);
+  assert.match(motivos(relatorio.avisos), /e-mail do usuário externo "fulano arroba" inválido/);
+  assert.match(motivos(relatorio.avisos), /e-mail adicional "sem-arroba" com texto que não é e-mail; ficou de fora/);
+  assert.equal(relatorio.avisos.length, 2, motivos(relatorio.avisos));
+});
+
+test('e-mails de uma célula: separadores, texto livre e e-mail incompleto', () => {
+  assert.deepEqual(separarEmails('a@b.com, c@d.com // E@F.COM'), { emails: ['a@b.com', 'c@d.com', 'E@F.COM'], sobra: false });
+  assert.deepEqual(separarEmails('a@b.com e c@d.com'), { emails: ['a@b.com', 'c@d.com'], sobra: true });
+  assert.deepEqual(separarEmails('x@empresa .com.br'), { emails: [], sobra: true });
+  assert.deepEqual(separarEmails('Estágio Obrigatório'), { emails: [], sobra: true });
+  assert.deepEqual(separarEmails('-'), { emails: [], sobra: false });
+});
+
+test('esqueleto: concedente Instituição Pública dá origem "uff"', async () => {
+  const { estado } = await planejar({ esqueleto: { aba: 'Plan1', linhas: [esqueleto({ Tipo: 'Instituição Pública' })] } });
+  assert.equal(porNumero(estado, 'PR-010/2024')?.origem, 'uff');
+});
+
+test('esqueleto: importar de novo não grava nada; atualiza o convênio vindo das abas antigas', async () => {
+  const abas = { esqueleto: { aba: 'Plan1', linhas: [esqueleto(), esqueleto({ 'N° do convênio': 'PR-011/2024', CNPJ: CNPJ[1], 'N° do processo SEI': '' })] } };
+  const primeira = await planejar(abas);
+  const segunda = await planejar(abas, primeira.estado);
+  assert.equal(segunda.grupos.length, 0);
+
+  // O mesmo convênio, importado antes pela aba "Privados 2024", ganha os campos novos.
+  const antiga = await planejar({ privados: { 2024: [privado({ Código: 'PR-010/2024', CNPJ: CNPJ[0] })] } });
+  const nova = await planejar({ esqueleto: abas.esqueleto }, antiga.estado);
+  assert.equal(nova.relatorio.atualizados, 1);
+  assert.equal(convenios(nova.estado).filter((c) => c.numero === 'PR-010/2024').length, 1);
+  assert.equal(porNumero(nova.estado, 'PR-010/2024')?.solicitante, 'Fulano Fictício');
 });

@@ -136,7 +136,8 @@ export const importarConveniosDrupal = onCall(
 const MAXIMO_PLANILHAS_BYTES = 7 * 1024 * 1024;
 
 /**
- * RF07: importa as planilhas internas da Divisão (convênios de 2022 em diante). Só a Divisão.
+ * RF07: importa as planilhas internas da Divisão (convênios de 2022 em diante e a planilha
+ * esqueleto). Só a Divisão.
  * Recebe `{ arquivos: [{ nome, conteudo (base64) }], simular }`; com `simular`, nada é gravado.
  * Devolve as contagens e o relatório CSV de rejeitados e avisos. Pode rodar de novo.
  */

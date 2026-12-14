@@ -29,13 +29,15 @@ class FonteImportacao {
     validar: _validarXml,
   );
 
-  /// RF07: planilhas internas da Divisão (privados e públicos), de 2022 em diante.
+  /// RF07: planilhas internas da Divisão (privados e públicos, de 2022 em
+  /// diante, e a planilha esqueleto, com todos os convênios numa aba só).
   static final planilhas = FonteImportacao(
     titulo: 'Importar as planilhas da Divisão',
     explicacao:
         'Envie as planilhas de convênios privados e públicos (.xlsx ou '
         '.xlsm), juntas ou uma de cada vez. Entram as abas de 2022 em '
-        'diante. Primeiro o sistema simula, sem gravar nada; confira o '
+        'diante e a planilha esqueleto, com as colunas da exportação. '
+        'Primeiro o sistema simula, sem gravar nada; confira o '
         'resultado e o relatório e só então importe. Pode importar de novo: '
         'o convênio é achado pelo código, pelo processo SEI ou pelo CNPJ com '
         'o início, e é atualizado sem duplicar.',
