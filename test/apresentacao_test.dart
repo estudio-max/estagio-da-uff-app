@@ -145,5 +145,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Nova concedente'), findsOneWidget);
     });
+
+    // Depois da importação de 14/12/2026, o app publicado não passa as telas
+    // de importação (main.dart): o menu e o ícone somem.
+    for (final larga in [true, false]) {
+      testWidgets('sem telas de importação, não há menu de importar '
+          '(${larga ? 'tela larga' : 'celular'})', (tester) async {
+        final tamanho = larga ? const Size(1280, 900) : const Size(400, 800);
+        await abrir(tester, Home(repo: repo, onSair: () {}), tamanho);
+        expect(find.text('IMPORTAR CONVÊNIOS'), findsNothing);
+        expect(find.byTooltip('Importar convênios'), findsNothing);
+
+        await abrir(
+          tester,
+          Home(
+            repo: repo,
+            onSair: () {},
+            telasImportacao: {'Planilhas': (_) => const SizedBox()},
+          ),
+          tamanho,
+        );
+        expect(
+          find.text('IMPORTAR CONVÊNIOS').evaluate().isNotEmpty ||
+              find.byTooltip('Importar convênios').evaluate().isNotEmpty,
+          isTrue,
+        );
+      });
+    }
   });
 }
