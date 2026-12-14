@@ -56,7 +56,7 @@ Já feitos no console do `estagiosuff`: Authentication com E-mail/senha ativado 
 
    Cria `divisao@exemplo.test` (papel `divisao`, vê tudo) e `externo@exemplo.test` (sem papel, é barrado). Rodar de novo recria os dois usuários e regrava os dados do seed.
 
-7. Abra `https://estagiosuff.web.app`; o app mostra a faixa "Demonstração: protótipo com dados fictícios". Envie ao cliente o endereço e a senha por canais separados.
+7. Abra `https://estagiosuff.web.app`. Envie ao cliente o endereço e a senha por canais separados.
 
 ## Depois da apresentação
 

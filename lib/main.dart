@@ -103,7 +103,6 @@ Future<void> main() async {
   runApp(
     App(
       auth: FirebaseAuth.instance,
-      demo: _nuvem,
       // O Google só existe na nuvem; o emulador não tem o grupo para consultar.
       onGoogle: _nuvem ? _entrarComGoogle : null,
       sincronizarPapel: _sincronizarPapel,
@@ -140,7 +139,6 @@ class App extends StatelessWidget {
   const App({
     required this.auth,
     required this.repo,
-    this.demo = false,
     this.onGoogle,
     this.sincronizarPapel,
     this.telasImportacao = const {},
@@ -152,8 +150,6 @@ class App extends StatelessWidget {
   final FirebaseAuth auth;
   final Repositorio repo;
 
-  /// Demonstração publicada: avisa que os dados são fictícios.
-  final bool demo;
   final Future<void> Function()? onGoogle;
   final Future<void> Function(User user)? sincronizarPapel;
   final Map<String, WidgetBuilder> telasImportacao;
@@ -169,26 +165,6 @@ class App extends StatelessWidget {
     locale: const Locale('pt', 'BR'),
     supportedLocales: const [Locale('pt', 'BR')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    builder: (context, child) => Column(
-      children: [
-        if (demo)
-          const Material(
-            color: Cores.avisoFundo,
-            child: SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-                child: Text(
-                  'Demonstração: protótipo com dados fictícios',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: Cores.avisoTexto),
-                ),
-              ),
-            ),
-          ),
-        Expanded(child: child ?? const SizedBox.shrink()),
-      ],
-    ),
     home: StreamBuilder<User?>(
       stream: auth.authStateChanges(),
       builder: (context, snap) {
