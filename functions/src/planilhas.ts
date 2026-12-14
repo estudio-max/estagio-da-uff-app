@@ -9,12 +9,16 @@
  * - **Convênios AAAA** (públicos de 2024 em diante): cabeçalho na linha 2, com STATUS em relato.
  * - **Convênios 2023** (públicos): bloco de título nas linhas 1 a 7 e cabeçalho na linha 9.
  * - **Processos arquivados**: Nº do processo e justificativa do arquivamento.
- * O cabeçalho é achado pela primeira linha que tem a coluna CNPJ; o nome das colunas é
- * comparado sem acento nem caixa. Linhas ocultas por filtro também entram.
+ * - **Esqueleto** (planilha única da Divisão, recebida em 14/12/2026): uma aba com qualquer
+ *   nome, reconhecida pela coluna "Nº do convênio"; as colunas são as da planilha "esqueleto"
+ *   de 05/12/2026 (PD01, PD03), as mesmas da exportação do app (PD08). Curso e E-mail
+ *   adicional se repetem (até 3 colunas de cada). O ano de cada linha vem do nº do convênio.
+ * O cabeçalho é achado pela primeira linha que tem a coluna CNPJ (ou CPF/CNPJ); o nome das
+ * colunas é comparado sem acento nem caixa. Linhas ocultas por filtro também entram.
  */
 import ExcelJS from 'exceljs';
 
-export type Modelo = 'privado' | 'publico';
+export type Modelo = 'privado' | 'publico' | 'esqueleto';
 
 /** Uma linha de convênio, com o texto das células já limpo. Datas em ISO ou `null`. */
 export interface LinhaPlanilha {
@@ -42,6 +46,18 @@ export interface LinhaPlanilha {
   resolucao: string;
   instrumento: string;
   observacoes: string;
+  // Só no formato esqueleto (PD01, PD03):
+  solicitante: string;
+  emailUsuarioExterno: string;
+  dataAberturaSei: string | null;
+  /** Texto da data de abertura no SEI que não pôde ser lido. */
+  aberturaIlegivel: string | null;
+  processoInstituicaoPublica: string;
+  numeroInstituicaoPublica: string;
+  /** Texto livre da planilha, não os cursos da lista da UFF. */
+  cursos: string[];
+  /** Texto de cada célula; pode ter vários e-mails, que a importação separa. */
+  emailsAdicionais: string[];
 }
 
 export interface LeituraPlanilhas {
@@ -55,9 +71,9 @@ export interface LeituraPlanilhas {
 /** Decisão do cliente em 19/11/2026: só os convênios das abas de 2022 em diante. */
 export const ANO_MINIMO = 2022;
 
-/** Sem acento, em maiúsculas, espaços simples. "Nº" vira "NO". */
+/** Sem acento, em maiúsculas, espaços simples. "Nº" e "N°" (com o sinal de grau) viram "NO". */
 export const normalizarTexto = (s: string): string =>
-  s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+  s.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/°/g, 'O').toUpperCase().replace(/\s+/g, ' ').trim();
 
 /** Nome normalizado da coluna → campo. */
 const COLUNAS: Record<string, keyof LinhaPlanilha> = {
@@ -65,12 +81,15 @@ const COLUNAS: Record<string, keyof LinhaPlanilha> = {
   'RAZAO SOCIAL': 'razaoSocial',
   'NOME FANTASIA': 'nomeFantasia',
   CNPJ: 'documento',
+  'CPF/CNPJ': 'documento',
+  'NO DO CONVENIO': 'codigo',
   INICIO: 'inicio',
   'DATA DE INICIO': 'inicio',
   TERMINO: 'fim',
   'DATA DE TERMINO': 'fim',
   'NUMERO DO PROCESSO': 'processo',
   'NO PROCESSO SEI': 'processo',
+  'NO DO PROCESSO SEI': 'processo',
   CIDADE: 'cidade',
   'LOCALIDADE-RJ': 'cidade',
   UF: 'uf',
@@ -85,10 +104,30 @@ const COLUNAS: Record<string, keyof LinhaPlanilha> = {
   'E-MAIL EMPRESA': 'email',
   'E-MAIL CONCEDENTE': 'email',
   'RESOLUCAO CEPEX NO': 'resolucao',
+  'NO RESOLUCAO CEPEX': 'resolucao',
   'TIPO DE INSTRUMENTO': 'instrumento',
   INSTRUMENTO: 'instrumento',
   OBSERVACOES: 'observacoes',
 };
+
+/**
+ * Colunas que só o formato esqueleto lê. Os privados antigos também têm "Solicitante" e
+ * "Curso", mas com outro uso e sem a decisão de importá-los.
+ */
+const COLUNAS_ESQUELETO: Record<string, keyof LinhaPlanilha> = {
+  SOLICITANTE: 'solicitante',
+  'E-MAIL DO USUARIO EXTERNO': 'emailUsuarioExterno',
+  'DATA DE ABERTURA NO SEI': 'dataAberturaSei',
+  'NO DO PROCESSO NA INSTITUICAO PUBLICA': 'processoInstituicaoPublica',
+  'NO DO CONVENIO NA INSTITUICAO PUBLICA': 'numeroInstituicaoPublica',
+  CURSO: 'cursos',
+  CURSOS: 'cursos',
+  'E-MAIL ADICIONAL': 'emailsAdicionais',
+  'E-MAILS ADICIONAIS': 'emailsAdicionais',
+};
+
+/** Campos que juntam várias colunas (e vários valores numa célula). */
+const CAMPOS_LISTA = new Set<keyof LinhaPlanilha>(['cursos', 'emailsAdicionais']);
 
 /** Texto de uma célula do exceljs (rich text, hyperlink, fórmula ou valor simples). */
 export function textoCelula(v: ExcelJS.CellValue): string {
@@ -165,36 +204,72 @@ function linhaDoCabecalho(ws: ExcelJS.Worksheet): number | null {
   for (let n = 1; n <= Math.min(15, ws.rowCount); n++) {
     const row = ws.getRow(n);
     for (let c = 1; c <= row.cellCount; c++) {
-      if (normalizarTexto(textoCelula(row.getCell(c).value)) === 'CNPJ') return n;
+      if (['CNPJ', 'CPF/CNPJ'].includes(normalizarTexto(textoCelula(row.getCell(c).value)))) return n;
     }
   }
   return null;
 }
 
-function lerAbaDeConvenios(ws: ExcelJS.Worksheet, modelo: Modelo, ano: number): LinhaPlanilha[] {
+/** O formato esqueleto é reconhecido pela coluna "Nº do convênio", e não pelo nome da aba. */
+function ehEsqueleto(ws: ExcelJS.Worksheet): boolean {
+  const cab = linhaDoCabecalho(ws);
+  if (!cab) return false;
+  let achou = false;
+  ws.getRow(cab).eachCell((cell) => {
+    if (normalizarTexto(textoCelula(cell.value)) === 'NO DO CONVENIO') achou = true;
+  });
+  return achou;
+}
+
+/** Ano da linha do esqueleto: o do nº do convênio, senão o da abertura no SEI ou do início. */
+function anoDaLinha(l: LinhaPlanilha): number {
+  const m = /(\d{4})\s*$/.exec(l.codigo);
+  if (m) return Number(m[1]);
+  const data = l.dataAberturaSei ?? l.inicio;
+  return data ? Number(data.slice(0, 4)) : 0;
+}
+
+/** `ano` nulo: formato esqueleto, com o ano tirado de cada linha. */
+function lerAbaDeConvenios(ws: ExcelJS.Worksheet, modelo: Modelo, ano: number | null): LinhaPlanilha[] {
   const cab = linhaDoCabecalho(ws);
   if (!cab) return [];
   const colunas = new Map<number, keyof LinhaPlanilha>();
   let colunaOutraLocalidade: number | null = null;
   ws.getRow(cab).eachCell((cell, col) => {
     const bruto = textoCelula(cell.value);
+    const nome = normalizarTexto(bruto);
+    let campo: keyof LinhaPlanilha | undefined;
+    if (modelo === 'esqueleto') campo = COLUNAS_ESQUELETO[nome] ?? COLUNAS[nome];
     // Nos privados há "TIPO" (natureza) e "Tipo" (novo ou renovação): só a caixa distingue.
-    const campo = bruto === 'Tipo' ? 'instrumento' : COLUNAS[normalizarTexto(bruto)];
-    if (campo && ![...colunas.values()].includes(campo)) colunas.set(col, campo);
-    if (normalizarTexto(bruto) === 'OUTRA LOCALIDADE') colunaOutraLocalidade = col;
+    else campo = bruto === 'Tipo' ? 'instrumento' : COLUNAS[nome];
+    if (campo && (CAMPOS_LISTA.has(campo) || ![...colunas.values()].includes(campo))) colunas.set(col, campo);
+    if (nome === 'OUTRA LOCALIDADE') colunaOutraLocalidade = col;
   });
 
   const linhas: LinhaPlanilha[] = [];
   ws.eachRow({ includeEmpty: false }, (row, n) => {
     if (n <= cab) return;
     const l: LinhaPlanilha = {
-      modelo, aba: ws.name, ano, linha: n, codigo: '', razaoSocial: '', nomeFantasia: '', documento: '',
+      modelo, aba: ws.name, ano: ano ?? 0, linha: n, codigo: '', razaoSocial: '', nomeFantasia: '', documento: '',
       inicio: null, fim: null, dataIlegivel: null, processo: '', cidade: '', uf: '', tipo: '', ramo: '',
       objeto: '', andamento: '', email: '', resolucao: '', instrumento: '', observacoes: '',
+      solicitante: '', emailUsuarioExterno: '', dataAberturaSei: null, aberturaIlegivel: null,
+      processoInstituicaoPublica: '', numeroInstituicaoPublica: '', cursos: [], emailsAdicionais: [],
     };
     for (const [col, campo] of colunas) {
       const v = row.getCell(col).value;
-      if (campo === 'inicio' || campo === 'fim') {
+      if (campo === 'cursos' || campo === 'emailsAdicionais') {
+        for (const item of textoCelula(v).split(';')) {
+          const t = item.trim();
+          if (t && !l[campo].includes(t)) l[campo].push(t);
+        }
+      } else if (campo === 'dataAberturaSei') {
+        try {
+          l.dataAberturaSei = lerDataCelula(v);
+        } catch {
+          l.aberturaIlegivel = textoCelula(v) || String(v);
+        }
+      } else if (campo === 'inicio' || campo === 'fim') {
         try {
           l[campo] = lerDataCelula(v);
         } catch {
@@ -207,6 +282,7 @@ function lerAbaDeConvenios(ws: ExcelJS.Worksheet, modelo: Modelo, ano: number): 
       }
     }
     if (!l.cidade && colunaOutraLocalidade) l.cidade = textoCelula(row.getCell(colunaOutraLocalidade).value);
+    if (ano === null) l.ano = anoDaLinha(l);
     // Linha sem nome, código nem documento é sobra de formatação.
     if (l.razaoSocial || l.codigo || l.documento) linhas.push(l);
   });
@@ -248,11 +324,9 @@ export async function lerPlanilhas(arquivos: Buffer[]): Promise<LeituraPlanilhas
         continue;
       }
       const aba = classificarAba(ws.name);
-      if (!aba || aba.ano < ANO_MINIMO) {
-        leitura.abasIgnoradas.push(ws.name);
-        continue;
-      }
-      leitura.linhas.push(...lerAbaDeConvenios(ws, aba.modelo, aba.ano));
+      if (aba && aba.ano >= ANO_MINIMO) leitura.linhas.push(...lerAbaDeConvenios(ws, aba.modelo, aba.ano));
+      else if (!aba && ehEsqueleto(ws)) leitura.linhas.push(...lerAbaDeConvenios(ws, 'esqueleto', null));
+      else leitura.abasIgnoradas.push(ws.name);
     }
   }
   return leitura;

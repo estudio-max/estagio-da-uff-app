@@ -6,8 +6,11 @@
  *   código, ou se nenhum convênio tem esse código, vale o mesmo processo SEI e, por último,
  *   o mesmo CNPJ com o mesmo início, desde que esse convênio ainda não tenha código. Assim o
  *   convênio importado em tramitação é atualizado, e não duplicado, quando ganha o código.
- * - **Situação dos privados** pela coluna ETAPA (`situacaoPrivado`); **dos públicos**, código
- *   e datas indicam finalizado, e o resto fica em tramitação.
+ * - **Situação dos privados** pela coluna ETAPA (`situacaoPrivado`); **dos públicos** e do
+ *   **esqueleto** (sem ETAPA; decisão de 14/12/2026), código e datas indicam finalizado, e o
+ *   resto fica em tramitação. No esqueleto, finalizado sem Resolução CEPEX gera aviso.
+ * - **Esqueleto:** os campos da PD01 e da PD03 vão para o convênio; os cursos, em texto livre,
+ *   vão para as observações internas, porque o campo Cursos só aceita a lista da UFF (D32).
  * - Processo na aba "Processos arquivados" cancela o convênio que ainda tramitava.
  * - O texto original (etapa, status, instrumento, observações) fica nas observações internas.
  *
@@ -66,7 +69,10 @@ export function situacaoPrivado(etapa: string): Situacao | null {
   return 'em_tramitacao';
 }
 
-/** Públicos: o código e as datas só são preenchidos depois da assinatura. */
+/**
+ * Públicos: o código e as datas só são preenchidos depois da assinatura. Vale também para o
+ * esqueleto, que não tem ETAPA (decisão de 14/12/2026).
+ */
 export const situacaoPublico = (l: LinhaPlanilha): Situacao =>
   normalizarCodigo(l.codigo) && l.inicio && l.fim ? 'finalizado' : 'em_tramitacao';
 
@@ -89,6 +95,9 @@ export function tipoConcedente(l: LinhaPlanilha): string | null {
   const t = normalizarTexto(l.tipo);
   if (l.modelo === 'publico') return t === 'FUNDACAO PRIVADA' ? 'privada' : 'publica';
   if (!t) return null;
+  // Os rótulos do app (a exportação, PD08, os escreve assim).
+  if (t === 'INSTITUICAO PRIVADA') return 'privada';
+  if (t === 'INSTITUICAO PUBLICA') return 'publica';
   if (/INTEGRA/.test(t)) return 'integradora';
   if (/PROFISSIONAL LIBERAL/.test(t)) return 'profissional_liberal';
   if (/SOCIEDADE CIVIL|^ONG\b|OSCIP|ASSOCIACAO/.test(t)) return 'outros';
@@ -110,8 +119,9 @@ export const idConvenioPlanilha = (codigo: string): string =>
 
 function observacoesDaLinha(l: LinhaPlanilha, justificativaArquivo: string | undefined): string[] {
   const linhas = [`${PREFIXO_OBSERVACAO}importado de "${origemDe(l)}".`];
-  const rotulo = l.modelo === 'privado' ? 'etapa' : 'status';
+  const rotulo = l.modelo === 'publico' ? 'status' : 'etapa';
   if (l.andamento) linhas.push(`${PREFIXO_OBSERVACAO}${rotulo}: ${l.andamento}`);
+  if (l.cursos.length) linhas.push(`${PREFIXO_OBSERVACAO}cursos: ${l.cursos.join('; ')}`);
   if (l.instrumento) linhas.push(`${PREFIXO_OBSERVACAO}instrumento: ${l.instrumento}`);
   if (l.observacoes) linhas.push(`${PREFIXO_OBSERVACAO}observações: ${l.observacoes}`);
   if (justificativaArquivo !== undefined) {
@@ -133,8 +143,25 @@ export function mesclarObservacoes(atual: string, novas: string[]): string {
 const nomeDe = (c: Dados): string =>
   (c.nome_fantasia as string | undefined) || (c.razao_social as string | undefined) || '';
 
+// Listas (e-mails adicionais) são comparadas pelo conteúdo, para reimportar não gravar de novo.
+const igual = (a: unknown, b: unknown): boolean =>
+  Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a) === JSON.stringify(b) : a === b;
+
 const camposMudados = (antes: Dados, dados: Dados, ignorar: string[] = []): string[] =>
-  Object.keys(dados).filter((k) => !ignorar.includes(k) && antes[k] !== dados[k]);
+  Object.keys(dados).filter((k) => !ignorar.includes(k) && !igual(antes[k], dados[k]));
+
+const emailValido = (e: string): boolean => /^\S+@\S+\.\S+$/.test(e);
+
+/**
+ * Os e-mails de uma célula, que pode ter vários (separados por vírgula, espaço, "//"). `sobra`
+ * diz se a célula tinha outra coisa: texto livre ou e-mail incompleto.
+ */
+export function separarEmails(texto: string): { emails: string[]; sobra: boolean } {
+  const achados = texto.match(/[^\s;,/<>()]+@[^\s;,/<>()]+/g) ?? [];
+  const emails = achados.filter(emailValido).map((e) => e.replace(/\.$/, ''));
+  const resto = achados.reduce((t, e) => t.replace(e, ''), texto).replace(/[\s;,/<>()-]+/g, '');
+  return { emails, sobra: resto !== '' || emails.length < achados.length };
+}
 
 // "Com pendência" é marcada à mão no app: a planilha dizendo "em tramitação" não a desfaz.
 const ORDEM: Record<Situacao, number> = { em_tramitacao: 0, com_pendencia: 0.5, finalizado: 1, cancelado: 1 };
@@ -168,7 +195,7 @@ export function planejarImportacaoPlanilhas(
     avisos: leitura.abasIgnoradas.map((aba) => ({
       origem: `aba ${aba}`,
       concedente: '',
-      motivo: `aba ignorada: só entram as abas de convênios de 2022 em diante`,
+      motivo: `aba ignorada: só entram as abas de convênios de 2022 em diante e a planilha esqueleto`,
     })),
     situacoes: { finalizado: 0, em_tramitacao: 0, com_pendencia: 0, cancelado: 0 },
   };
@@ -274,9 +301,28 @@ export function planejarImportacaoPlanilhas(
     if (inicio && fim && fim >= somarAnos(inicio, VIGENCIA_MAXIMA_ANOS)) {
       avisos.push(`vigência acima de ${VIGENCIA_MAXIMA_ANOS} anos (RN07)`);
     }
-    if (situacao === 'em_tramitacao' && l.ano <= anoAtual - 2) {
-      avisos.push(`em tramitação desde a aba de ${l.ano}: verificar se deve ser cancelado`);
+    if (situacao === 'em_tramitacao' && l.ano && l.ano <= anoAtual - 2) {
+      avisos.push(
+        l.modelo === 'esqueleto'
+          ? `em tramitação desde ${l.ano}: verificar se deve ser cancelado`
+          : `em tramitação desde a aba de ${l.ano}: verificar se deve ser cancelado`,
+      );
     }
+    if (l.modelo === 'esqueleto' && situacao === 'finalizado' && !l.resolucao) {
+      avisos.push('sem Nº da Resolução CEPEX; entrou como concluído pelo nº e pelas datas');
+    }
+
+    // --- Campos do esqueleto (PD01, PD03) ---
+    if (l.emailUsuarioExterno && !emailValido(l.emailUsuarioExterno)) {
+      avisos.push(`e-mail do usuário externo "${l.emailUsuarioExterno}" inválido; ficou em branco`);
+    }
+    const emails: string[] = [];
+    for (const celula of l.emailsAdicionais) {
+      const r = separarEmails(celula);
+      for (const e of r.emails) if (!emails.includes(e)) emails.push(e);
+      if (r.sobra) avisos.push(`e-mail adicional "${celula}" com texto que não é e-mail; ${r.emails.length ? 'só os e-mails entraram' : 'ficou de fora'}`);
+    }
+    if (l.aberturaIlegivel !== null) avisos.push(`data de abertura no SEI ilegível: ${l.aberturaIlegivel}; ficou em branco`);
 
     // --- Documento ---
     // Zero à esquerda perdido ou texto depois do número ("…0001-90 MATRIZ").
@@ -338,7 +384,7 @@ export function planejarImportacaoPlanilhas(
         uf,
         cidade: l.cidade.slice(0, 100),
         ramo_atividade: l.ramo.slice(0, 255),
-        email: /^\S+@\S+\.\S+$/.test(l.email) ? l.email : '',
+        email: emailValido(l.email) ? l.email : '',
       }).filter(([, v]) => v !== ''),
     );
     dadosConcedente.tipo = tipo;
@@ -387,6 +433,13 @@ export function planejarImportacaoPlanilhas(
     };
     if (l.objeto) dadosConvenio.objeto = l.objeto;
     if (l.resolucao) dadosConvenio.resolucao_cep = l.resolucao.slice(0, 100);
+    // Só o que veio preenchido, como na concedente: a planilha em branco não apaga o que já existe.
+    if (l.solicitante) dadosConvenio.solicitante = l.solicitante.slice(0, 255);
+    if (emailValido(l.emailUsuarioExterno)) dadosConvenio.email_usuario_externo = l.emailUsuarioExterno;
+    if (l.dataAberturaSei) dadosConvenio.data_abertura_sei = l.dataAberturaSei;
+    if (l.processoInstituicaoPublica) dadosConvenio.processo_instituicao_publica = l.processoInstituicaoPublica.slice(0, 100);
+    if (l.numeroInstituicaoPublica) dadosConvenio.numero_instituicao_publica = l.numeroInstituicaoPublica.slice(0, 100);
+    if (emails.length) dadosConvenio.emails_adicionais = emails;
     if (situacao === 'finalizado' && !(dadosConvenio.numero && dadosConvenio.inicio_vigencia && dadosConvenio.fim_vigencia)) {
       // Garantia das regras do Firestore: finalizado sempre tem número e datas.
       dadosConvenio.situacao = 'em_tramitacao';
@@ -403,7 +456,7 @@ export function planejarImportacaoPlanilhas(
       // D19: data de finalização desconhecida; não entra no tempo de tramitação (MS05).
       estado.convenios.set(convenioId, {
         minuta: 'padrao_uff',
-        origem: l.modelo === 'publico' ? 'uff' : 'concedente',
+        origem: l.modelo === 'publico' || (l.modelo === 'esqueleto' && tipo === 'publica') ? 'uff' : 'concedente',
         objeto: '',
         resolucao_cep: '',
         finalizado_em: null,

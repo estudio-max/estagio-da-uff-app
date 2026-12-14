@@ -19,6 +19,14 @@ export const CABECALHO_PUBLICOS_2023 = [
   'OBJETO', 'INSTRUMENTO', 'TIPO ASSINATURA INSTRUMENTO', 'E-MAIL CONCEDENTE',
 ];
 
+/** Planilha única da Divisão (14/12/2026): "N°" com o sinal de grau, colunas repetidas. */
+export const CABECALHO_ESQUELETO = [
+  'Solicitante', 'E-mail do usuário externo', 'N° do processo SEI', 'Data de abertura no SEI', 'N° do convênio',
+  'Razão Social', 'Nome Fantasia', 'CNPJ', 'Data de início', 'Data de término', 'Tipo', 'Cidade', 'UF',
+  'Ramo de atividade', 'Objeto', 'N° Resolução CEPEX', 'Curso', 'Curso', 'Curso',
+  'E-mail adicional', 'E-mail adicional', 'E-mail adicional',
+];
+
 type Linha = Record<string, ExcelJS.CellValue>;
 
 /** Data como o Excel guarda (meia-noite UTC). */
@@ -30,7 +38,9 @@ function preencher(ws: ExcelJS.Worksheet, cabecalho: string[], linhaCabecalho: n
     const row = ws.getRow(linhaCabecalho + 1 + i);
     for (const [coluna, valor] of Object.entries(l)) {
       if (coluna === 'oculta') continue;
-      const c = cabecalho.indexOf(coluna);
+      // "Curso #2" é a segunda coluna chamada "Curso".
+      const [nome, n] = coluna.split(' #');
+      const c = cabecalho.findIndex((x, i) => x === nome && cabecalho.slice(0, i).filter((y) => y === nome).length === Number(n ?? 1) - 1);
       if (c < 0) throw new Error(`coluna desconhecida: ${coluna}`);
       row.getCell(c + 1).value = valor as ExcelJS.CellValue;
     }
@@ -43,6 +53,8 @@ export interface AbasFicticias {
   publicos?: Record<number, Linha[]>;
   publicos2023?: (Linha & { oculta?: boolean })[];
   arquivados?: { processo: string; justificativa: string }[];
+  /** Aba do formato esqueleto, com o nome dado (a real chama "Plan1"). */
+  esqueleto?: { aba: string; linhas: Linha[] };
   outras?: string[];
 }
 
@@ -62,6 +74,7 @@ export async function planilhaFicticia(abas: AbasFicticias): Promise<Buffer> {
     ws.getCell('A1').value = 'CADASTRO DE CONVÊNIOS PÚBLICOS - 2023';
     preencher(ws, CABECALHO_PUBLICOS_2023, 9, abas.publicos2023);
   }
+  if (abas.esqueleto) preencher(wb.addWorksheet(abas.esqueleto.aba), CABECALHO_ESQUELETO, 1, abas.esqueleto.linhas);
   if (abas.arquivados) {
     const ws = wb.addWorksheet('Processos arquivados');
     ws.getRow(1).values = ['DATA', 'RAZÃO SOCIAL', 'N° PROCESSO', 'JUSTIFICATIVA ARQUIVAMENTO'];

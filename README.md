@@ -64,7 +64,7 @@ Pelo app, a Divisão usa **Importar convênios** no menu lateral (no celular, o 
 
 ### Importar as planilhas da Divisão no emulador (RF07, D28)
 
-Pelo app, menu **Importar convênios** → "Planilhas da Divisão": escolha as planilhas de privados e de públicos (.xlsx ou .xlsm, juntas), simule, confira as contagens e o relatório e só então importe. A Function `importarConveniosPlanilhas` só aceita o papel `divisao`. As planilhas têm dados reais e e-mails de pessoas: ficam fora do repositório (`*.xlsx` e `*.xlsm` estão no `.gitignore`) e só são importadas no emulador ou no projeto de produção. Os testes usam planilhas fictícias geradas em `functions/src/planilhasFicticias.ts`.
+Pelo app, menu **Importar convênios** → "Planilhas da Divisão": escolha as planilhas de privados e de públicos (.xlsx ou .xlsm, juntas) ou a planilha esqueleto, simule, confira as contagens e o relatório e só então importe. A Function `importarConveniosPlanilhas` só aceita o papel `divisao`. As planilhas têm dados reais e e-mails de pessoas: ficam fora do repositório (`*.xlsx` e `*.xlsm` estão no `.gitignore`) e só são importadas no emulador ou no projeto de produção. Os testes usam planilhas fictícias geradas em `functions/src/planilhasFicticias.ts`.
 
 ### Android
 
