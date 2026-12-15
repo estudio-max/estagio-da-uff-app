@@ -531,3 +531,48 @@ test('esqueleto: importar de novo não grava nada; atualiza o convênio vindo da
   assert.equal(convenios(nova.estado).filter((c) => c.numero === 'PR-010/2024').length, 1);
   assert.equal(porNumero(nova.estado, 'PR-010/2024')?.solicitante, 'Fulano Fictício');
 });
+
+// ---------- Avisos no convênio (PD12, 15/12/2026) ----------
+// Código de 2026, para não somar o aviso de "em tramitação desde" (HOJE é de 2026).
+
+test('PD12: os avisos da linha ficam no convênio; sem aviso, o campo não é gravado', async () => {
+  const { estado, relatorio } = await planejar({
+    esqueleto: {
+      aba: 'Plan1',
+      linhas: [
+        esqueleto(),
+        esqueleto({ 'N° do convênio': 'PR-011/2026', CNPJ: CNPJ[1], 'N° do processo SEI': '', 'Data de início': '10/21/2025' }),
+      ],
+    },
+  });
+  assert.equal(porNumero(estado, 'PR-010/2024')?.avisos_importacao, undefined);
+  const comAviso = porNumero(estado, 'PR-011/2026');
+  assert.deepEqual(comAviso?.avisos_importacao, ['data ilegível: 10/21/2025; ficou sem datas']);
+  assert.equal(comAviso?.situacao, 'em_tramitacao');
+  // O relatório continua com os mesmos avisos.
+  assert.equal(motivos(relatorio.avisos), 'data ilegível: 10/21/2025; ficou sem datas');
+});
+
+test('PD12: aviso resolvido pela Divisão não volta; aviso novo entra; planilha corrigida esvazia a lista', async () => {
+  const ilegivel = { 'N° do convênio': 'PR-011/2026', CNPJ: CNPJ[1], 'N° do processo SEI': '', 'Data de início': '10/21/2025' };
+  const primeira = await planejar({ esqueleto: { aba: 'Plan1', linhas: [esqueleto(ilegivel)] } });
+  const [id, c] = [...primeira.estado.convenios].find(([, v]) => v.numero === 'PR-011/2026')!;
+
+  // A Divisão marca como resolvido no app (sem corrigir a planilha).
+  primeira.estado.convenios.set(id, { ...c, avisos_importacao: [], avisos_resolvidos: c.avisos_importacao });
+  const segunda = await planejar({ esqueleto: { aba: 'Plan1', linhas: [esqueleto(ilegivel)] } }, primeira.estado);
+  assert.equal(segunda.grupos.length, 0);
+  assert.deepEqual(primeira.estado.convenios.get(id)?.avisos_importacao, []);
+
+  // Um problema diferente na mesma linha volta a aparecer.
+  const terceira = await planejar(
+    { esqueleto: { aba: 'Plan1', linhas: [esqueleto({ ...ilegivel, 'E-mail do usuário externo': 'fulano' })] } },
+    primeira.estado,
+  );
+  assert.equal(terceira.grupos.length, 1);
+  assert.match(String(primeira.estado.convenios.get(id)?.avisos_importacao), /e-mail/);
+
+  // Planilha corrigida: a lista de pendentes fica vazia.
+  await planejar({ esqueleto: { aba: 'Plan1', linhas: [esqueleto({ ...ilegivel, 'Data de início': data('2024-02-01') })] } }, primeira.estado);
+  assert.deepEqual(primeira.estado.convenios.get(id)?.avisos_importacao, []);
+});

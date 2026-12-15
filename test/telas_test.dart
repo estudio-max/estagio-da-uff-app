@@ -568,6 +568,88 @@ void main() {
     expect(find.text('Enviado em 06/10/2026'), findsOneWidget);
   });
 
+  group('PD12: avisos da importação', () {
+    const aviso = 'data ilegível: 10/21/2025; ficou sem datas';
+    RepositorioEmMemoria repoComAviso() => RepositorioEmMemoria(
+      concedentes: [empresa],
+      convenios: [
+        convenio('1', 'PR-001/2026', DateTime(2026), DateTime(2030)),
+        const Convenio(
+          id: '2',
+          concedenteId: 'c1',
+          concedenteNome: 'Fictícia',
+          numero: 'PR-002/2025',
+          avisosImportacao: [aviso],
+        ),
+      ],
+    );
+
+    testWidgets('o filtro mostra só os convênios com aviso; o detalhe mostra '
+        'os avisos e o botão os resolve', (tester) async {
+      final repo = repoComAviso();
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConveniosPage(repo: repo, agora: () => hoje),
+        ),
+      );
+      expect(find.textContaining('PR-001/2026'), findsOneWidget);
+      final filtro = find.widgetWithText(FilterChip, 'Com aviso da importação');
+      expect(find.text(' · 1'), findsWidgets);
+      await tester.ensureVisible(filtro);
+      await tester.tap(filtro);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('PR-001/2026'), findsNothing);
+      expect(find.textContaining('PR-002/2025'), findsOneWidget);
+
+      await tester.tap(find.textContaining('PR-002/2025'));
+      await tester.pumpAndSettle();
+      expect(find.text('Avisos da importação'), findsOneWidget);
+      expect(find.text(aviso), findsOneWidget);
+
+      await tester.tap(find.text('Marcar como resolvidos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcar como resolvidos').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Avisos da importação'), findsNothing);
+      final c = (await repo.convenios().first).firstWhere((c) => c.id == '2');
+      expect(c.avisosImportacao, isEmpty);
+      expect(c.avisosResolvidos, [aviso]);
+      expect(
+        find.textContaining('marcou como resolvidos os avisos da importação'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sem aviso pendente, o filtro não aparece', (tester) async {
+      final repo = RepositorioEmMemoria(
+        concedentes: [empresa],
+        convenios: [
+          convenio('1', 'PR-001/2026', DateTime(2026), DateTime(2030)),
+        ],
+      );
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConveniosPage(repo: repo, agora: () => hoje),
+        ),
+      );
+      expect(find.text('Com aviso da importação'), findsNothing);
+    });
+
+    testWidgets('salvar o formulário não apaga os avisos', (tester) async {
+      final repo = repoComAviso();
+      final c = (await repo.convenios().first).firstWhere((c) => c.id == '2');
+      await abrirEmRota(tester, ConvenioForm(repo: repo, convenio: c));
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+      final salvo = (await repo.convenios().first).firstWhere(
+        (c) => c.id == '2',
+      );
+      expect(salvo.avisosImportacao, [aviso]);
+    });
+  });
+
   // Pedidos da Divisão de 05/12/2026 (REQUIREMENTS §4.4).
   group('pedidos da Divisão', () {
     testWidgets('PD07: a concedente é escolhida digitando parte do nome', (

@@ -28,6 +28,10 @@ abstract class Repositorio {
 
   Future<void> adicionarEtapa(String convenioId, Etapa etapa);
 
+  /// PD12: marca como resolvidos os avisos da importação e registra no
+  /// histórico (RF08).
+  Future<void> resolverAvisos(String convenioId);
+
   /// PD06: preenche a cópia da etapa atual nos convênios que têm etapas mas
   /// ainda não têm a cópia (etapas registradas antes de 08/12/2026). Devolve
   /// quantos convênios foram preenchidos.

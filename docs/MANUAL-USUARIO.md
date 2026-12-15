@@ -42,6 +42,7 @@ Na seção **Convênios**:
 - **Filtros:** toque em um dos botões abaixo da busca para ver só um tipo de convênio; cada botão mostra quantos há. Toque em **Todos** para voltar a ver tudo.
 - **Exportar planilha:** o botão **Exportar planilha** salva um arquivo `.csv`, que o Excel abre, com os convênios que estão na tela (com a busca e os filtros aplicados). As colunas seguem a planilha da Divisão.
 - **Vence em:** na linha de baixo, escolha **até 30 dias**, **até 90 dias**, **até 180 dias** ou **até 365 dias** para ver só os convênios vigentes que vencem nesse prazo. Toque de novo no mesmo botão para tirar o filtro.
+- **Com aviso da importação:** quando a importação das planilhas grava um convênio com algum problema (por exemplo, uma data que não pôde ser lida ou um CNPJ inválido), aparece este botão, com o número de convênios. Toque nele para ver só esses convênios e corrigi-los. Ele some quando não há mais avisos pendentes.
 
 O que significa cada etiqueta colorida:
 
@@ -65,6 +66,7 @@ Toque no convênio na lista. Você verá:
 - a **vigência** numa linha do tempo, com o início, hoje e o fim, e quanto falta;
 - os **dados** (situação, tipo de minuta, origem, objeto, observações);
 - o **andamento do processo**, com cada etapa em sequência e a data;
+- os **avisos da importação**, quando houver: o que a importação das planilhas não conseguiu gravar como estava na planilha. Corrija o convênio pelo botão de editar e depois toque em **Marcar como resolvidos**. Os avisos saem do convênio e do filtro, e uma nova importação não os traz de volta;
 - os **alertas de vencimento enviados**: todo dia o sistema avisa a Divisão por e-mail quando um convênio fica a 365, 180, 90 ou 30 dias do fim, uma vez em cada prazo; aqui aparece cada aviso e quando foi mandado;
 - o **histórico de alterações**, do mais novo para o mais antigo.
 

@@ -518,4 +518,18 @@ void main() {
       expect(c.corresponde(''), isTrue);
     },
   );
+
+  test('PD12: avisos da importação vão e voltam do banco e são resolvidos', () {
+    final c = Convenio.fromMap('x', const {
+      'concedente_id': 'c1',
+      'avisos_importacao': ['b', 'c'],
+      'avisos_resolvidos': ['a', 'b'],
+    });
+    expect(c.toMap()['avisos_importacao'], ['b', 'c']);
+    final resolvido = c.comAvisosResolvidos();
+    expect(resolvido.avisosImportacao, isEmpty);
+    expect(resolvido.avisosResolvidos, ['a', 'b', 'c']);
+    // Resolver avisos não aparece como alteração do formulário (RF08).
+    expect(camposAlterados(c, resolvido), isEmpty);
+  });
 }

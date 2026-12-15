@@ -109,6 +109,9 @@ class _ConvenioFormState extends State<ConvenioForm> {
       numeroInstituicaoPublica: publica ? _numeroPublica.text.trim() : '',
       etapaAtual: base.etapaAtual,
       etapaAtualData: base.etapaAtualData,
+      // PD12: salvar o formulário não resolve os avisos; só o botão do detalhe.
+      avisosImportacao: base.avisosImportacao,
+      avisosResolvidos: base.avisosResolvidos,
     ).comSituacao(_situacao, hoje);
 
     final erros = novo.validar();

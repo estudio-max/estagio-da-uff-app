@@ -155,6 +155,24 @@ test('PD01: e-mails adicionais e cursos são listas', async () => {
 
 // --- RF02: etapas ---
 
+test('PD12: o app não grava avisos da importação; só esvazia a lista e guarda os resolvidos', async () => {
+  const db = divisao();
+  await assertFails(setDoc(doc(db, 'convenios/novo'), { ...convenio, avisos_importacao: ['inventado'] }));
+  await assertSucceeds(setDoc(doc(db, 'convenios/vazio'), { ...convenio, avisos_importacao: [], avisos_resolvidos: [] }));
+
+  await semar(db, 'convenios/x', { ...convenio, avisos_importacao: ['data ilegível: 10/21/2025; ficou sem datas'] });
+  // Salvar o formulário mantém os avisos como estão.
+  await assertSucceeds(updateDoc(doc(db, 'convenios/x'), { objeto: 'Estágio' }));
+  await assertFails(updateDoc(doc(db, 'convenios/x'), { avisos_importacao: ['outro'] }));
+  await assertFails(updateDoc(doc(db, 'convenios/x'), { avisos_resolvidos: 'texto' }));
+  await assertSucceeds(
+    updateDoc(doc(db, 'convenios/x'), {
+      avisos_importacao: [],
+      avisos_resolvidos: ['data ilegível: 10/21/2025; ficou sem datas'],
+    }),
+  );
+});
+
 test('PD05/D33: as etapas dos dois percursos são aceitas; as antigas não são mais gravadas', async () => {
   await semar(null, 'convenios/y', convenio);
   const etapas = collection(divisao(), 'convenios/y/etapas');

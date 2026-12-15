@@ -126,6 +126,24 @@ class RepositorioEmMemoria implements Repositorio {
   }
 
   @override
+  Future<void> resolverAvisos(String convenioId) async {
+    final i = _convenios.indexWhere((c) => c.id == convenioId);
+    if (i < 0 || _convenios[i].avisosImportacao.isEmpty) return;
+    final antes = _convenios[i];
+    _convenios[i] = antes.comAvisosResolvidos();
+    (_historico[convenioId] ??= []).insert(
+      0,
+      RegistroHistorico(
+        por: 'divisao@exemplo.test',
+        em: DateTime.now(),
+        acao: 'avisos_resolvidos',
+        campos: antes.avisosImportacao,
+      ),
+    );
+    _mudou.add(null);
+  }
+
+  @override
   Future<int> preencherEtapasAtuais() async {
     var preenchidos = 0;
     for (var i = 0; i < _convenios.length; i++) {

@@ -346,6 +346,8 @@ class Convenio {
     this.numeroInstituicaoPublica = '',
     this.etapaAtual,
     this.etapaAtualData,
+    this.avisosImportacao = const [],
+    this.avisosResolvidos = const [],
   });
 
   factory Convenio.fromMap(String id, Map<String, dynamic> m) => Convenio(
@@ -376,6 +378,8 @@ class Convenio {
         ? TipoEtapa.de(m['etapa_atual'] as String)
         : null,
     etapaAtualData: lerData(m['etapa_atual_data']),
+    avisosImportacao: _textos(m['avisos_importacao']),
+    avisosResolvidos: _textos(m['avisos_resolvidos']),
   );
 
   static List<String> _textos(Object? v) =>
@@ -425,6 +429,14 @@ class Convenio {
   final TipoEtapa? etapaAtual;
   final DateTime? etapaAtualData;
 
+  /// Avisos da importação das planilhas que a Divisão ainda não resolveu
+  /// (PD12). Só a importação grava; o app só esvazia a lista.
+  final List<String> avisosImportacao;
+
+  /// Avisos que a Divisão marcou como resolvidos: uma reimportação não os
+  /// traz de volta (PD12).
+  final List<String> avisosResolvidos;
+
   Convenio copyWith({
     String? id,
     String? concedenteId,
@@ -452,6 +464,8 @@ class Convenio {
     String? numeroInstituicaoPublica,
     TipoEtapa? etapaAtual,
     DateTime? etapaAtualData,
+    List<String>? avisosImportacao,
+    List<String>? avisosResolvidos,
   }) => Convenio(
     id: id ?? this.id,
     concedenteId: concedenteId ?? this.concedenteId,
@@ -481,6 +495,8 @@ class Convenio {
         numeroInstituicaoPublica ?? this.numeroInstituicaoPublica,
     etapaAtual: etapaAtual ?? this.etapaAtual,
     etapaAtualData: etapaAtualData ?? this.etapaAtualData,
+    avisosImportacao: avisosImportacao ?? this.avisosImportacao,
+    avisosResolvidos: avisosResolvidos ?? this.avisosResolvidos,
   );
 
   Map<String, dynamic> toMap() => {
@@ -511,7 +527,15 @@ class Convenio {
     'etapa_atual_data': etapaAtualData == null
         ? null
         : dataIso(etapaAtualData!),
+    'avisos_importacao': avisosImportacao,
+    'avisos_resolvidos': avisosResolvidos,
   };
+
+  /// PD12: marca como resolvidos os avisos pendentes da importação.
+  Convenio comAvisosResolvidos() => copyWith(
+    avisosImportacao: const [],
+    avisosResolvidos: {...avisosResolvidos, ...avisosImportacao}.toList(),
+  );
 
   /// RN02: a vigência é sempre calculada, nunca editada.
   Vigencia vigencia(DateTime hoje) {
@@ -628,8 +652,15 @@ class RegistroHistorico {
   final List<String> campos;
 }
 
-/// Cópias gravadas por outros caminhos, que não entram no histórico.
-const _copias = {'concedente_nome', 'etapa_atual', 'etapa_atual_data'};
+/// Cópias e campos gravados por outros caminhos, que não entram no histórico
+/// do formulário.
+const _copias = {
+  'concedente_nome',
+  'etapa_atual',
+  'etapa_atual_data',
+  'avisos_importacao',
+  'avisos_resolvidos',
+};
 
 /// Campos que mudaram entre dois convênios (para o histórico).
 List<String> camposAlterados(Convenio antes, Convenio depois) {
