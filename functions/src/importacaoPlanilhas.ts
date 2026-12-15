@@ -97,7 +97,8 @@ export function tipoConcedente(l: LinhaPlanilha): string | null {
   if (!t) return null;
   // Os rótulos do app (a exportação, PD08, os escreve assim).
   if (t === 'INSTITUICAO PRIVADA') return 'privada';
-  if (t === 'INSTITUICAO PUBLICA') return 'publica';
+  // A planilha esqueleto de públicos escreve só "PÚBLICA" (planilha oficial de 14/12/2026).
+  if (t === 'INSTITUICAO PUBLICA' || /^PUBLIC[AO]$/.test(t)) return 'publica';
   if (/INTEGRA/.test(t)) return 'integradora';
   if (/PROFISSIONAL LIBERAL/.test(t)) return 'profissional_liberal';
   if (/SOCIEDADE CIVIL|^ONG\b|OSCIP|ASSOCIACAO/.test(t)) return 'outros';
