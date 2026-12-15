@@ -161,6 +161,9 @@ test('tipo da concedente (RN05)', () => {
     [linha('esqueleto', 'Instituição Privada'), 'privada'],
     [linha('esqueleto', 'Instituição Pública'), 'publica'],
     [linha('esqueleto', 'privada'), 'privada'],
+    [linha('esqueleto', 'PÚBLICA'), 'publica'],
+    [linha('esqueleto', 'Pública'), 'publica'],
+    [linha('esqueleto', 'público'), 'publica'],
     [linha('esqueleto', 'Instituição de Ensino Superior e/ou Técnico Profissionalizante'), 'ensino'],
   ];
   for (const [l, esperado] of casos) assert.equal(tipoConcedente(l), esperado, l.tipo);
