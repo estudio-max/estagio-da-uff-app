@@ -51,6 +51,10 @@ class ConvenioDetalhe extends StatelessWidget {
                   builder: (context, restricoes) {
                     final hoje = agora();
                     final principal = [
+                      if (c.avisosImportacao.isNotEmpty) ...[
+                        _AvisosImportacao(repo: repo, c: c),
+                        const SizedBox(height: 24),
+                      ],
                       _Etapas(repo: repo, convenioId: id, tipo: k?.tipo),
                       const SizedBox(height: 24),
                       _Dados(c: c),
@@ -533,6 +537,9 @@ class _Historico extends StatelessWidget {
       'atualizou pela importação do Drupal: '
           '${r.campos.map(_rotuloCampo).join(', ')}',
     'importado_planilha' => 'importou das planilhas da Divisão',
+    'avisos_resolvidos' =>
+      'marcou como resolvidos os avisos da importação: '
+          '${r.campos.join('; ')}',
     'reimportado_planilha' =>
       'atualizou pela importação das planilhas: '
           '${r.campos.map(_rotuloCampo).join(', ')}',
@@ -561,6 +568,7 @@ class _Historico extends StatelessWidget {
         'observacoes_internas': 'observações internas',
         'finalizado_em': 'data de conclusão',
         'concedente_id': 'concedente',
+        'avisos_importacao': 'avisos da importação',
       }[campo] ??
       campo;
 
@@ -600,6 +608,77 @@ class _Historico extends StatelessWidget {
 }
 
 /// RF05: avisos que a Function mandou à Divisão (só leitura).
+/// PD12: o que a importação das planilhas não conseguiu gravar como estava,
+/// para a Divisão corrigir no formulário e depois marcar como resolvido.
+class _AvisosImportacao extends StatelessWidget {
+  const _AvisosImportacao({required this.repo, required this.c});
+
+  final Repositorio repo;
+  final Convenio c;
+
+  Future<void> _resolver(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Marcar avisos como resolvidos?'),
+        content: const Text(
+          'Os avisos saem deste convênio e do filtro "Com aviso da '
+          'importação". Uma nova importação não os traz de volta.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Marcar como resolvidos'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await repo.resolverAvisos(c.id!);
+    } on Exception {
+      if (context.mounted) {
+        avisar(context, 'Não foi possível marcar os avisos como resolvidos.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Secao(
+    titulo: 'Avisos da importação',
+    nota:
+        'Corrija o convênio pelo botão Editar e depois marque os avisos '
+        'como resolvidos.',
+    acao: FilledButton.tonalIcon(
+      onPressed: () => _resolver(context),
+      icon: const Icon(Icons.check),
+      label: const Text('Marcar como resolvidos'),
+    ),
+    children: [
+      for (final aviso in c.avisosImportacao)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 20,
+                color: Cores.alerta,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(aviso)),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
 class _Alertas extends StatelessWidget {
   const _Alertas({required this.repo, required this.convenioId});
 

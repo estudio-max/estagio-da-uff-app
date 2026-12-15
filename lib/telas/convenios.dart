@@ -32,6 +32,9 @@ class _ConveniosPageState extends State<ConveniosPage> {
   String _busca = '';
   Vigencia? _filtro;
   int? _venceEm;
+
+  /// PD12: só os convênios com aviso da importação ainda não resolvido.
+  bool _comAvisos = false;
   int _pagina = 1;
   final _rolagem = ScrollController();
   // Guardados para não reabrir os streams a cada busca ou filtro.
@@ -147,6 +150,9 @@ class _ConveniosPageState extends State<ConveniosPage> {
               final vencendo = todos
                   .where((c) => c.venceEm(hoje, faixasVencimento.first))
                   .length;
+              final comAvisos = todos
+                  .where((c) => c.avisosImportacao.isNotEmpty)
+                  .length;
               final termo = _busca.trim().toLowerCase();
               final lista =
                   todos.where((c) {
@@ -156,6 +162,7 @@ class _ConveniosPageState extends State<ConveniosPage> {
                     if (_venceEm != null && !c.venceEm(hoje, _venceEm!)) {
                       return false;
                     }
+                    if (_comAvisos && c.avisosImportacao.isEmpty) return false;
                     final n = nomes[c.id]!;
                     return termo.isEmpty ||
                         n.razaoSocial.toLowerCase().contains(termo) ||
@@ -269,9 +276,13 @@ class _ConveniosPageState extends State<ConveniosPage> {
                           contagem: contagem,
                           filtro: _filtro,
                           venceEm: _venceEm,
+                          comAvisos: comAvisos,
+                          soComAvisos: _comAvisos,
                           aoBuscar: (v) => _filtrar(() => _busca = v),
                           aoFiltrar: (v) => _filtrar(() => _filtro = v),
                           aoVencer: (d) => _filtrar(() => _venceEm = d),
+                          aoFiltrarAvisos: (v) =>
+                              _filtrar(() => _comAvisos = v),
                         ),
                       ],
                     ),
@@ -464,9 +475,12 @@ class _Filtros extends StatelessWidget {
     required this.contagem,
     required this.filtro,
     required this.venceEm,
+    required this.comAvisos,
+    required this.soComAvisos,
     required this.aoBuscar,
     required this.aoFiltrar,
     required this.aoVencer,
+    required this.aoFiltrarAvisos,
   });
 
   final int total;
@@ -476,6 +490,11 @@ class _Filtros extends StatelessWidget {
   final ValueChanged<String> aoBuscar;
   final ValueChanged<Vigencia?> aoFiltrar;
   final ValueChanged<int?> aoVencer;
+
+  /// PD12: quantos convênios têm aviso da importação, e se o filtro está ligado.
+  final int comAvisos;
+  final bool soComAvisos;
+  final ValueChanged<bool> aoFiltrarAvisos;
 
   /// Do mais comum ao menos comum no dia a dia da Divisão.
   static const _ordemFiltros = [
@@ -561,6 +580,22 @@ class _Filtros extends StatelessWidget {
               ),
           ],
         ),
+        // PD12: aparece só quando há o que revisar (ou o filtro está ligado).
+        if (comAvisos > 0 || soComAvisos) ...[
+          const SizedBox(height: 12),
+          FilterChip(
+            avatar: Icon(
+              Icons.warning_amber_rounded,
+              size: 18,
+              color: soComAvisos ? Colors.white : Cores.alerta,
+            ),
+            label: _rotulo('Com aviso da importação', comAvisos),
+            selected: soComAvisos,
+            showCheckmark: false,
+            labelStyle: _estiloChip(soComAvisos),
+            onSelected: aoFiltrarAvisos,
+          ),
+        ],
       ],
     ),
   );

@@ -177,6 +177,28 @@ class FirestoreRepositorio implements Repositorio {
   }
 
   @override
+  Future<void> resolverAvisos(String convenioId) async {
+    final ref = _convenios.doc(convenioId);
+    final doc = await ref.get();
+    final atual = Convenio.fromMap(ref.id, doc.data() ?? const {});
+    if (atual.avisosImportacao.isEmpty) return;
+    final novo = atual.comAvisosResolvidos();
+    await (_db.batch()
+          ..update(ref, {
+            'avisos_importacao': novo.avisosImportacao,
+            'avisos_resolvidos': novo.avisosResolvidos,
+          })
+          ..set(ref.collection('historico').doc(), {
+            'por': _auth.currentUser!.uid,
+            'por_nome': _auth.currentUser!.email,
+            'em': FieldValue.serverTimestamp(),
+            'acao': 'avisos_resolvidos',
+            'campos': atual.avisosImportacao,
+          }))
+        .commit();
+  }
+
+  @override
   Future<int> preencherEtapasAtuais() async {
     final convenios = await _convenios.get();
     final semCopia = {

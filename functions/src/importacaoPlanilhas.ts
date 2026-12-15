@@ -15,7 +15,9 @@
  * - O texto original (etapa, status, instrumento, observações) fica nas observações internas.
  *
  * Nada é inventado: linha sem dado mínimo vai para o relatório como rejeitada, e o que entra
- * com ressalva vira aviso. Este módulo não toca no Firestore.
+ * com ressalva vira aviso. Os avisos também ficam no convênio (`avisos_importacao`, PD12), para
+ * a Divisão filtrá-los no app; os que ela marca como resolvidos (`avisos_resolvidos`) não voltam
+ * numa reimportação. Este módulo não toca no Firestore.
  */
 import { documentoValido } from './documentos.js';
 import { type Escrita, type Estado, somarAnos, UFS, VIGENCIA_MAXIMA_ANOS } from './importacao.js';
@@ -149,6 +151,8 @@ const igual = (a: unknown, b: unknown): boolean =>
 
 const camposMudados = (antes: Dados, dados: Dados, ignorar: string[] = []): string[] =>
   Object.keys(dados).filter((k) => !ignorar.includes(k) && !igual(antes[k], dados[k]));
+
+const textos = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 const emailValido = (e: string): boolean => /^\S+@\S+\.\S+$/.test(e);
 
@@ -440,6 +444,14 @@ export function planejarImportacaoPlanilhas(
     if (l.processoInstituicaoPublica) dadosConvenio.processo_instituicao_publica = l.processoInstituicaoPublica.slice(0, 100);
     if (l.numeroInstituicaoPublica) dadosConvenio.numero_instituicao_publica = l.numeroInstituicaoPublica.slice(0, 100);
     if (emails.length) dadosConvenio.emails_adicionais = emails;
+    // PD12: os avisos da linha ficam no convênio, para a Divisão achá-los no app. Os que ela já
+    // marcou como resolvidos não voltam; os de uma linha anterior desta importação se somam.
+    const resolvidos = new Set(textos(existente?.avisos_resolvidos));
+    const pendentes = [
+      ...new Set([...(convenioId && conveniosTocados.has(convenioId) ? textos(existente?.avisos_importacao) : []), ...avisos]),
+    ].filter((a) => !resolvidos.has(a));
+    // Só grava a lista quando há aviso ou quando é preciso esvaziar a anterior.
+    if (pendentes.length || textos(existente?.avisos_importacao).length) dadosConvenio.avisos_importacao = pendentes;
     if (situacao === 'finalizado' && !(dadosConvenio.numero && dadosConvenio.inicio_vigencia && dadosConvenio.fim_vigencia)) {
       // Garantia das regras do Firestore: finalizado sempre tem número e datas.
       dadosConvenio.situacao = 'em_tramitacao';
