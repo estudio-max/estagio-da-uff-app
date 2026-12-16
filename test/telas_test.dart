@@ -621,6 +621,81 @@ void main() {
       );
     });
 
+    testWidgets('aviso sobre o CNPJ abre o formulário da concedente, onde o '
+        'documento é corrigido', (tester) async {
+      const semDocumento = Concedente(
+        id: 'c9',
+        razaoSocial: 'Profissional Fictício',
+        tipo: TipoConcedente.profissionalLiberal,
+        uf: 'RJ',
+        cidade: 'Niterói',
+      );
+      final repo = RepositorioEmMemoria(
+        concedentes: [semDocumento],
+        convenios: [
+          const Convenio(
+            id: '3',
+            concedenteId: 'c9',
+            concedenteNome: 'Profissional Fictício',
+            numero: 'PR-003/2025',
+            avisosImportacao: [
+              'sem CNPJ: concedente sem documento, agrupada pelo nome',
+            ],
+          ),
+        ],
+      );
+      await abrirEmRota(
+        tester,
+        ConvenioDetalhe(repo: repo, id: '3', agora: () => hoje),
+      );
+      expect(find.textContaining('botão Editar concedente'), findsOneWidget);
+      final botao = find.widgetWithText(OutlinedButton, 'Editar concedente');
+      await tester.ensureVisible(botao);
+      await tester.tap(botao);
+      await tester.pumpAndSettle();
+      expect(find.text('Editar concedente'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'CPF ou CNPJ'),
+        '52998224725',
+      );
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+      final salva = (await repo.concedentes().first).single;
+      expect(salva.documento, '52998224725');
+      // De volta ao convênio, os avisos seguem até a Divisão resolvê-los.
+      expect(find.text('Avisos da importação'), findsOneWidget);
+    });
+
+    testWidgets('aviso que não é sobre o documento não mostra o botão da '
+        'concedente', (tester) async {
+      await abrirEmRota(
+        tester,
+        ConvenioDetalhe(repo: repoComAviso(), id: '2', agora: () => hoje),
+      );
+      expect(find.text('Avisos da importação'), findsOneWidget);
+      expect(find.text('Editar concedente'), findsNothing);
+    });
+
+    test('avisoSobreDocumento reconhece só os avisos de CPF/CNPJ', () {
+      expect(
+        avisoSobreDocumento(
+          'CNPJ/CPF inválido (29648478000105); concedente ficou sem documento',
+        ),
+        isTrue,
+      );
+      expect(
+        avisoSobreDocumento('sem CNPJ: concedente criada sem documento'),
+        isTrue,
+      );
+      expect(
+        avisoSobreDocumento(
+          'sem código, processo ou CNPJ: atualiza a negociação de "X"',
+        ),
+        isFalse,
+      );
+      expect(avisoSobreDocumento(aviso), isFalse);
+    });
+
     testWidgets('sem aviso pendente, o filtro não aparece', (tester) async {
       final repo = RepositorioEmMemoria(
         concedentes: [empresa],
