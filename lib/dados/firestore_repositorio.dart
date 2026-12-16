@@ -106,7 +106,28 @@ class FirestoreRepositorio implements Repositorio {
           .where('concedente_id', isEqualTo: concedente.id)
           .get();
       for (final d in afetados.docs) {
-        batch.update(d.reference, {'concedente_nome': concedente.nome});
+        final c = Convenio.fromMap(d.id, d.data());
+        final resolvidos = c.avisosDeDocumento;
+        if (resolvidos.isEmpty) {
+          batch.update(d.reference, {'concedente_nome': concedente.nome});
+          continue;
+        }
+        // PD12: a concedente só salva com CPF/CNPJ válido; os avisos sobre o
+        // documento dela deixam de valer em todos os convênios.
+        final novo = c.comAvisosDeDocumentoResolvidos();
+        batch
+          ..update(d.reference, {
+            'concedente_nome': concedente.nome,
+            'avisos_importacao': novo.avisosImportacao,
+            'avisos_resolvidos': novo.avisosResolvidos,
+          })
+          ..set(d.reference.collection('historico').doc(), {
+            'por': _auth.currentUser!.uid,
+            'por_nome': _auth.currentUser!.email,
+            'em': FieldValue.serverTimestamp(),
+            'acao': 'avisos_documento_resolvidos',
+            'campos': resolvidos,
+          });
       }
     }
     await batch.commit();

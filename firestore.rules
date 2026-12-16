@@ -42,14 +42,15 @@ service cloud.firestore {
         && dataValida() && finalizadoCompleto() && avisosValidos();
     }
 
-    // PD12: só a importação (Admin SDK) grava avisos; o app só esvazia a lista ao marcá-los
-    // como resolvidos, e guarda o que foi resolvido em avisos_resolvidos.
+    // PD12: só a importação (Admin SDK) grava avisos; o app só tira avisos da lista ao
+    // marcá-los como resolvidos (todos, ou os de CPF/CNPJ ao salvar a concedente), e guarda
+    // o que foi resolvido em avisos_resolvidos.
     function avisosValidos() {
       let d = request.resource.data;
       let antes = resource == null ? [] : resource.data.get('avisos_importacao', []);
       let avisos = d.get('avisos_importacao', []);
       return avisos is list && d.get('avisos_resolvidos', []) is list
-        && (avisos == antes || avisos.size() == 0);
+        && antes.toSet().hasAll(avisos);
     }
 
     function concedenteValido() {

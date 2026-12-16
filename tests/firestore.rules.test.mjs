@@ -173,6 +173,17 @@ test('PD12: o app não grava avisos da importação; só esvazia a lista e guard
   );
 });
 
+test('PD12: ao salvar a concedente, o app tira só os avisos de CPF/CNPJ da lista', async () => {
+  const db = divisao();
+  const data = 'data ilegível: 10/21/2025; ficou sem datas';
+  const cnpj = 'CNPJ/CPF inválido (29648478000105); concedente ficou sem documento';
+  await semar(db, 'convenios/z', { ...convenio, avisos_importacao: [data, cnpj] });
+  // Trocar um aviso por outro, ou acrescentar um, continua proibido.
+  await assertFails(updateDoc(doc(db, 'convenios/z'), { avisos_importacao: [data, 'inventado'] }));
+  await assertFails(updateDoc(doc(db, 'convenios/z'), { avisos_importacao: [data, cnpj, 'inventado'] }));
+  await assertSucceeds(updateDoc(doc(db, 'convenios/z'), { avisos_importacao: [data], avisos_resolvidos: [cnpj] }));
+});
+
 test('PD05/D33: as etapas dos dois percursos são aceitas; as antigas não são mais gravadas', async () => {
   await semar(null, 'convenios/y', convenio);
   const etapas = collection(divisao(), 'convenios/y/etapas');

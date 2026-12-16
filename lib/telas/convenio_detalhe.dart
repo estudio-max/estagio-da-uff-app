@@ -541,6 +541,9 @@ class _Historico extends StatelessWidget {
     'avisos_resolvidos' =>
       'marcou como resolvidos os avisos da importação: '
           '${r.campos.join('; ')}',
+    'avisos_documento_resolvidos' =>
+      'corrigiu o CPF/CNPJ da concedente, e o sistema marcou como '
+          'resolvidos os avisos: ${r.campos.join('; ')}',
     'reimportado_planilha' =>
       'atualizou pela importação das planilhas: '
           '${r.campos.map(_rotuloCampo).join(', ')}',
@@ -663,9 +666,10 @@ class _AvisosImportacao extends StatelessWidget {
     return Secao(
       titulo: 'Avisos da importação',
       nota: editarConcedente
-          ? 'Corrija o CPF ou CNPJ pelo botão Editar concedente e os outros '
-                'dados pelo botão Editar do convênio. Depois marque os avisos '
-                'como resolvidos.'
+          ? 'Corrija o CPF ou CNPJ pelo botão Editar concedente: ao salvar, '
+                'os avisos sobre o documento saem sozinhos. Corrija o resto '
+                'pelo botão Editar do convênio e depois marque os avisos como '
+                'resolvidos.'
           : 'Corrija o convênio pelo botão Editar e depois marque os avisos '
                 'como resolvidos.',
       acao: FilledButton.tonalIcon(
@@ -707,11 +711,6 @@ class _AvisosImportacao extends StatelessWidget {
     );
   }
 }
-
-/// Aviso da importação sobre o CPF/CNPJ da concedente: "CNPJ/CPF inválido…"
-/// e "sem CNPJ…" (functions/src/importacaoPlanilhas.ts e importacao.ts).
-bool avisoSobreDocumento(String aviso) =>
-    aviso.startsWith('CNPJ/CPF inválido') || aviso.startsWith('sem CNPJ');
 
 class _Alertas extends StatelessWidget {
   const _Alertas({required this.repo, required this.convenioId});
