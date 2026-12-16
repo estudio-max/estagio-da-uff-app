@@ -662,8 +662,70 @@ void main() {
       await tester.pumpAndSettle();
       final salva = (await repo.concedentes().first).single;
       expect(salva.documento, '52998224725');
-      // De volta ao convênio, os avisos seguem até a Divisão resolvê-los.
-      expect(find.text('Avisos da importação'), findsOneWidget);
+      // De volta ao convênio, o aviso de documento saiu sozinho e ficou no
+      // histórico.
+      expect(find.text('Avisos da importação'), findsNothing);
+      expect(
+        find.textContaining('corrigiu o CPF/CNPJ da concedente'),
+        findsOneWidget,
+      );
+    });
+
+    test('salvar a concedente resolve só os avisos de CPF/CNPJ, em todos os '
+        'convênios dela', () async {
+      const data = 'data ilegível: 10/21/2025; ficou sem datas';
+      const cnpj =
+          'CNPJ/CPF inválido (29648478000105); concedente ficou sem documento';
+      const semDocumento = Concedente(
+        id: 'c9',
+        razaoSocial: 'Empresa Sem Documento',
+        tipo: TipoConcedente.privada,
+        uf: 'RJ',
+        cidade: 'Niterói',
+      );
+      final repo = RepositorioEmMemoria(
+        concedentes: [empresa, semDocumento],
+        convenios: const [
+          Convenio(
+            id: 'a',
+            concedenteId: 'c9',
+            concedenteNome: 'Empresa Sem Documento',
+            avisosImportacao: [data, cnpj],
+          ),
+          Convenio(
+            id: 'b',
+            concedenteId: 'c9',
+            concedenteNome: 'Empresa Sem Documento',
+            avisosImportacao: [cnpj],
+          ),
+          // Outra concedente: o aviso dela não muda.
+          Convenio(
+            id: 'c',
+            concedenteId: 'c1',
+            concedenteNome: 'Fictícia',
+            avisosImportacao: [cnpj],
+          ),
+        ],
+      );
+      await repo.salvarConcedente(
+        const Concedente(
+          id: 'c9',
+          documento: '11444777000161',
+          razaoSocial: 'Empresa Sem Documento',
+          tipo: TipoConcedente.privada,
+          uf: 'RJ',
+          cidade: 'Niterói',
+        ),
+      );
+      final porId = {for (final c in await repo.convenios().first) c.id: c};
+      expect(porId['a']!.avisosImportacao, [data]);
+      expect(porId['a']!.avisosResolvidos, [cnpj]);
+      expect(porId['b']!.avisosImportacao, isEmpty);
+      expect(porId['c']!.avisosImportacao, [cnpj]);
+      final historico = await repo.historico('a').first;
+      expect(historico.first.acao, 'avisos_documento_resolvidos');
+      expect(historico.first.campos, [cnpj]);
+      expect(await repo.historico('c').first, isEmpty);
     });
 
     testWidgets('aviso que não é sobre o documento não mostra o botão da '

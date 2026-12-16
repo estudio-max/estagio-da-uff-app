@@ -85,6 +85,21 @@ class RepositorioEmMemoria implements Repositorio {
           email: c.email,
         ),
       );
+    for (var i = 0; i < _convenios.length; i++) {
+      final conv = _convenios[i];
+      final resolvidos = conv.avisosDeDocumento;
+      if (conv.concedenteId != id || resolvidos.isEmpty) continue;
+      _convenios[i] = conv.comAvisosDeDocumentoResolvidos();
+      (_historico[conv.id!] ??= []).insert(
+        0,
+        RegistroHistorico(
+          por: 'divisao@exemplo.test',
+          em: DateTime.now(),
+          acao: 'avisos_documento_resolvidos',
+          campos: resolvidos,
+        ),
+      );
+    }
     _mudou.add(null);
     return id;
   }

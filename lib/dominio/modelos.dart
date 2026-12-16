@@ -537,6 +537,19 @@ class Convenio {
     avisosResolvidos: {...avisosResolvidos, ...avisosImportacao}.toList(),
   );
 
+  /// Avisos pendentes sobre o CPF/CNPJ da concedente.
+  List<String> get avisosDeDocumento =>
+      avisosImportacao.where(avisoSobreDocumento).toList();
+
+  /// PD12: ao salvar a concedente (sempre com CPF/CNPJ válido), os avisos
+  /// sobre o documento dela deixam de valer; os outros avisos ficam.
+  Convenio comAvisosDeDocumentoResolvidos() => copyWith(
+    avisosImportacao: avisosImportacao
+        .where((a) => !avisoSobreDocumento(a))
+        .toList(),
+    avisosResolvidos: {...avisosResolvidos, ...avisosDeDocumento}.toList(),
+  );
+
   /// RN02: a vigência é sempre calculada, nunca editada.
   Vigencia vigencia(DateTime hoje) {
     switch (situacao) {
@@ -713,3 +726,8 @@ class AlertaEnviado {
   final DateTime fimVigencia;
   final DateTime? enviadoEm;
 }
+
+/// Aviso da importação sobre o CPF/CNPJ da concedente: "CNPJ/CPF inválido…"
+/// e "sem CNPJ…" (functions/src/importacaoPlanilhas.ts e importacao.ts).
+bool avisoSobreDocumento(String aviso) =>
+    aviso.startsWith('CNPJ/CPF inválido') || aviso.startsWith('sem CNPJ');
