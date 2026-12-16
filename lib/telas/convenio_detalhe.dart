@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../dados/repositorio.dart';
 import '../dominio/modelos.dart';
 import 'comum.dart';
+import 'concedentes.dart';
 import 'convenio_form.dart';
 import 'tema.dart';
 
@@ -52,7 +53,7 @@ class ConvenioDetalhe extends StatelessWidget {
                     final hoje = agora();
                     final principal = [
                       if (c.avisosImportacao.isNotEmpty) ...[
-                        _AvisosImportacao(repo: repo, c: c),
+                        _AvisosImportacao(repo: repo, c: c, concedente: k),
                         const SizedBox(height: 24),
                       ],
                       _Etapas(repo: repo, convenioId: id, tipo: k?.tipo),
@@ -610,11 +611,18 @@ class _Historico extends StatelessWidget {
 /// RF05: avisos que a Function mandou à Divisão (só leitura).
 /// PD12: o que a importação das planilhas não conseguiu gravar como estava,
 /// para a Divisão corrigir no formulário e depois marcar como resolvido.
+/// O CPF/CNPJ fica no cadastro da concedente, não no do convênio: quando um
+/// aviso é sobre o documento, a seção abre o formulário da concedente.
 class _AvisosImportacao extends StatelessWidget {
-  const _AvisosImportacao({required this.repo, required this.c});
+  const _AvisosImportacao({
+    required this.repo,
+    required this.c,
+    required this.concedente,
+  });
 
   final Repositorio repo;
   final Convenio c;
+  final Concedente? concedente;
 
   Future<void> _resolver(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -648,36 +656,62 @@ class _AvisosImportacao extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Secao(
-    titulo: 'Avisos da importação',
-    nota:
-        'Corrija o convênio pelo botão Editar e depois marque os avisos '
-        'como resolvidos.',
-    acao: FilledButton.tonalIcon(
-      onPressed: () => _resolver(context),
-      icon: const Icon(Icons.check),
-      label: const Text('Marcar como resolvidos'),
-    ),
-    children: [
-      for (final aviso in c.avisosImportacao)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                size: 20,
-                color: Cores.alerta,
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: Text(aviso)),
-            ],
+  Widget build(BuildContext context) {
+    final k = concedente;
+    final editarConcedente =
+        k != null && c.avisosImportacao.any(avisoSobreDocumento);
+    return Secao(
+      titulo: 'Avisos da importação',
+      nota: editarConcedente
+          ? 'Corrija o CPF ou CNPJ pelo botão Editar concedente e os outros '
+                'dados pelo botão Editar do convênio. Depois marque os avisos '
+                'como resolvidos.'
+          : 'Corrija o convênio pelo botão Editar e depois marque os avisos '
+                'como resolvidos.',
+      acao: FilledButton.tonalIcon(
+        onPressed: () => _resolver(context),
+        icon: const Icon(Icons.check),
+        label: const Text('Marcar como resolvidos'),
+      ),
+      children: [
+        for (final aviso in c.avisosImportacao)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 20,
+                  color: Cores.alerta,
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(aviso)),
+              ],
+            ),
           ),
-        ),
-    ],
-  );
+        if (editarConcedente)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ConcedenteForm(repo: repo, concedente: k),
+                ),
+              ),
+              icon: const Icon(Icons.business_outlined),
+              label: const Text('Editar concedente'),
+            ),
+          ),
+      ],
+    );
+  }
 }
+
+/// Aviso da importação sobre o CPF/CNPJ da concedente: "CNPJ/CPF inválido…"
+/// e "sem CNPJ…" (functions/src/importacaoPlanilhas.ts e importacao.ts).
+bool avisoSobreDocumento(String aviso) =>
+    aviso.startsWith('CNPJ/CPF inválido') || aviso.startsWith('sem CNPJ');
 
 class _Alertas extends StatelessWidget {
   const _Alertas({required this.repo, required this.convenioId});
