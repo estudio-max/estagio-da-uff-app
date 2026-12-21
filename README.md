@@ -13,7 +13,7 @@ A versão Django em funcionamento, que é a referência funcional e de testes, e
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) (canal estável) no PATH;
 - [Firebase CLI](https://firebase.google.com/docs/cli): `npm install -g firebase-tools`;
-- Java 21 (Firebase Emulator Suite) e Node.js (Cloud Functions).
+- Java 25 ou mais novo (Firebase Emulator Suite; o `firebase-tools` recente não roda com versões anteriores, e o CI usa o 25) e Node.js (Cloud Functions).
 
 Os comandos de instalação, emuladores e pipeline entram aqui na Fase 0.
 

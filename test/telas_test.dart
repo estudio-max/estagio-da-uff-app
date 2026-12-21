@@ -7,6 +7,7 @@ import 'package:estagios_uff/telas/concedentes.dart';
 import 'package:estagios_uff/telas/convenio_detalhe.dart';
 import 'package:estagios_uff/telas/convenios.dart';
 import 'package:estagios_uff/telas/convenio_form.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -461,6 +462,45 @@ void main() {
       find.textContaining('pela importação do Drupal: fim da vigência'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('botão copia só o número do processo SEI', (tester) async {
+    String? copiado;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiado = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final repo = RepositorioEmMemoria(
+      concedentes: [empresa],
+      convenios: [
+        const Convenio(
+          id: 's-1',
+          concedenteId: 'c1',
+          concedenteNome: 'Fictícia',
+          numero: 'PU-04/2026',
+          processoSei: '23069.158627/2026-15',
+        ),
+      ],
+    );
+    await abrir(
+      tester,
+      ConvenioDetalhe(repo: repo, id: 's-1', agora: () => hoje),
+    );
+    await tester.tap(find.byTooltip('Copiar número do processo SEI'));
+    await tester.pumpAndSettle();
+    expect(copiado, '23069.158627/2026-15');
+    expect(find.text('Número do processo SEI copiado.'), findsOneWidget);
   });
 
   testWidgets('histórico mostra a importação das planilhas (RF07, D28)', (
