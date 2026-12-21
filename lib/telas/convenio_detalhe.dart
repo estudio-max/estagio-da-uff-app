@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/repositorio.dart';
@@ -178,12 +179,30 @@ class _Resumo extends StatelessWidget {
         ),
         if (c.processoSei.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(
-            'Processo SEI ${c.processoSei}',
-            style: tema.bodyLarge?.copyWith(
-              color: Cores.textoFraco,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  'Processo SEI ${c.processoSei}',
+                  style: tema.bodyLarge?.copyWith(
+                    color: Cores.textoFraco,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copiar número do processo SEI',
+                icon: const Icon(Icons.copy, size: 18),
+                visualDensity: VisualDensity.compact,
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: c.processoSei));
+                  if (context.mounted) {
+                    avisar(context, 'Número do processo SEI copiado.');
+                  }
+                },
+              ),
+            ],
           ),
         ],
       ],
