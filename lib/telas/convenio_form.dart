@@ -50,6 +50,7 @@ class _ConvenioFormState extends State<ConvenioForm> {
   List<Concedente> _concedentes = const [];
   Map<String, String> _erros = {};
   bool _salvando = false;
+  final _form = GlobalKey<FormState>();
 
   @override
   void dispose() {
@@ -71,6 +72,11 @@ class _ConvenioFormState extends State<ConvenioForm> {
   }
 
   Future<void> _salvar() async {
+    // O campo mostra o erro, mas pode estar fora da tela: avisa também aqui.
+    if (!_form.currentState!.validate()) {
+      avisar(context, 'Corrija a data marcada em vermelho.');
+      return;
+    }
     final concedente = _concedentes
         .where((c) => c.id == _concedenteId)
         .firstOrNull;
@@ -145,189 +151,192 @@ class _ConvenioFormState extends State<ConvenioForm> {
       ),
     ),
     body: Centralizado(
-      child: StreamBuilder<List<Concedente>>(
-        stream: widget.repo.concedentes(),
-        builder: (context, snap) {
-          _concedentes = snap.data ?? const [];
-          final concedente = _concedentes
-              .where((c) => c.id == _concedenteId)
-              .firstOrNull;
-          final publica = concedente?.tipo == TipoConcedente.publica;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              SeletorConcedente(
-                concedentes: _concedentes,
-                selecionada: concedente,
-                erro: _erros['concedente'],
-                aoEscolher: (c) => setState(() => _concedenteId = c?.id),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _numero,
-                decoration: InputDecoration(
-                  labelText: 'Nº do convênio',
-                  helperText: 'Ex.: PR-212/2026',
-                  errorText: _erros['numero'],
+      child: Form(
+        key: _form,
+        child: StreamBuilder<List<Concedente>>(
+          stream: widget.repo.concedentes(),
+          builder: (context, snap) {
+            _concedentes = snap.data ?? const [];
+            final concedente = _concedentes
+                .where((c) => c.id == _concedenteId)
+                .firstOrNull;
+            final publica = concedente?.tipo == TipoConcedente.publica;
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                SeletorConcedente(
+                  concedentes: _concedentes,
+                  selecionada: concedente,
+                  erro: _erros['concedente'],
+                  aoEscolher: (c) => setState(() => _concedenteId = c?.id),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _sei,
-                decoration: const InputDecoration(
-                  labelText: 'Nº do processo SEI',
-                  helperText: 'Ex.: 23069.179497/2026-46',
-                ),
-              ),
-              const SizedBox(height: 12),
-              CampoData(
-                rotulo: 'Data de abertura do processo no SEI',
-                valor: _aberturaSei,
-                aoMudar: (d) => setState(() => _aberturaSei = d),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _emailExterno,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: 'E-mail do usuário que abriu o processo no SEI',
-                  errorText: _erros['email_usuario_externo'],
-                ),
-              ),
-              const SizedBox(height: 12),
-              CampoEtiquetas(
-                rotulo: 'Outros e-mails de contato da concedente',
-                itens: _emails,
-                erro: _erros['emails_adicionais'],
-                botao: 'Adicionar e-mail',
-                aoAdicionar: (context) async {
-                  final novo = await pedirEmail(context);
-                  return novo == null ? null : [..._emails, ...novo];
-                },
-                aoMudar: (v) => setState(() => _emails = v),
-              ),
-              const SizedBox(height: 12),
-              CampoEtiquetas(
-                rotulo: 'Cursos de preferência da concedente',
-                ajuda: 'Lista dos cursos de graduação da UFF',
-                itens: _cursos,
-                botao: 'Escolher cursos',
-                aoAdicionar: (context) => escolherCursos(context, _cursos),
-                aoMudar: (v) => setState(() => _cursos = v),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _solicitante,
-                decoration: const InputDecoration(labelText: 'Solicitante'),
-              ),
-              if (publica) ...[
                 const SizedBox(height: 12),
                 TextField(
-                  controller: _processoPublica,
-                  decoration: const InputDecoration(
-                    labelText: 'Nº do processo na instituição pública',
+                  controller: _numero,
+                  decoration: InputDecoration(
+                    labelText: 'Nº do convênio',
+                    helperText: 'Ex.: PR-212/2026',
+                    errorText: _erros['numero'],
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
-                  controller: _numeroPublica,
+                  controller: _sei,
                   decoration: const InputDecoration(
-                    labelText: 'Nº do convênio na instituição pública',
-                    helperText: 'Aparece na página pública',
+                    labelText: 'Nº do processo SEI',
+                    helperText: 'Ex.: 23069.179497/2026-46',
                   ),
+                ),
+                const SizedBox(height: 12),
+                CampoData(
+                  rotulo: 'Data de abertura do processo no SEI',
+                  valor: _aberturaSei,
+                  aoMudar: (d) => setState(() => _aberturaSei = d),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _emailExterno,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: 'E-mail do usuário que abriu o processo no SEI',
+                    errorText: _erros['email_usuario_externo'],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                CampoEtiquetas(
+                  rotulo: 'Outros e-mails de contato da concedente',
+                  itens: _emails,
+                  erro: _erros['emails_adicionais'],
+                  botao: 'Adicionar e-mail',
+                  aoAdicionar: (context) async {
+                    final novo = await pedirEmail(context);
+                    return novo == null ? null : [..._emails, ...novo];
+                  },
+                  aoMudar: (v) => setState(() => _emails = v),
+                ),
+                const SizedBox(height: 12),
+                CampoEtiquetas(
+                  rotulo: 'Cursos de preferência da concedente',
+                  ajuda: 'Lista dos cursos de graduação da UFF',
+                  itens: _cursos,
+                  botao: 'Escolher cursos',
+                  aoAdicionar: (context) => escolherCursos(context, _cursos),
+                  aoMudar: (v) => setState(() => _cursos = v),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _solicitante,
+                  decoration: const InputDecoration(labelText: 'Solicitante'),
+                ),
+                if (publica) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _processoPublica,
+                    decoration: const InputDecoration(
+                      labelText: 'Nº do processo na instituição pública',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _numeroPublica,
+                    decoration: const InputDecoration(
+                      labelText: 'Nº do convênio na instituição pública',
+                      helperText: 'Aparece na página pública',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                DropdownButtonFormField<Situacao>(
+                  initialValue: _situacao,
+                  decoration: const InputDecoration(labelText: 'Situação'),
+                  items: [
+                    for (final s in Situacao.values)
+                      DropdownMenuItem(value: s, child: Text(s.rotulo)),
+                  ],
+                  onChanged: (v) => setState(() => _situacao = v ?? _situacao),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CampoData(
+                        rotulo: 'Início da vigência',
+                        valor: _inicio,
+                        erro: _erros['inicio_vigencia'],
+                        aoMudar: (d) => setState(() => _inicio = d),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: CampoData(
+                        rotulo: 'Fim da vigência',
+                        valor: _fim,
+                        erro: _erros['fim_vigencia'],
+                        aoMudar: (d) => setState(() => _fim = d),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<Minuta>(
+                  initialValue: _minuta,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Minuta'),
+                  items: [
+                    for (final m in Minuta.values)
+                      DropdownMenuItem(value: m, child: Text(m.rotulo)),
+                  ],
+                  onChanged: (v) => setState(() => _minuta = v ?? _minuta),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<Origem>(
+                  initialValue: _origem,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Origem'),
+                  items: [
+                    for (final o in Origem.values)
+                      DropdownMenuItem(value: o, child: Text(o.rotulo)),
+                  ],
+                  onChanged: (v) => setState(() => _origem = v ?? _origem),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _cep,
+                  decoration: const InputDecoration(
+                    labelText: 'Nº da Resolução CEPEX',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _cepUrl,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Link da Resolução CEPEX',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _objeto,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Objeto'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _obs,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Observações internas',
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _salvando ? null : _salvar,
+                  child: const Text('Salvar'),
                 ),
               ],
-              const SizedBox(height: 12),
-              DropdownButtonFormField<Situacao>(
-                initialValue: _situacao,
-                decoration: const InputDecoration(labelText: 'Situação'),
-                items: [
-                  for (final s in Situacao.values)
-                    DropdownMenuItem(value: s, child: Text(s.rotulo)),
-                ],
-                onChanged: (v) => setState(() => _situacao = v ?? _situacao),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: CampoData(
-                      rotulo: 'Início da vigência',
-                      valor: _inicio,
-                      erro: _erros['inicio_vigencia'],
-                      aoMudar: (d) => setState(() => _inicio = d),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: CampoData(
-                      rotulo: 'Fim da vigência',
-                      valor: _fim,
-                      erro: _erros['fim_vigencia'],
-                      aoMudar: (d) => setState(() => _fim = d),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<Minuta>(
-                initialValue: _minuta,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Minuta'),
-                items: [
-                  for (final m in Minuta.values)
-                    DropdownMenuItem(value: m, child: Text(m.rotulo)),
-                ],
-                onChanged: (v) => setState(() => _minuta = v ?? _minuta),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<Origem>(
-                initialValue: _origem,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Origem'),
-                items: [
-                  for (final o in Origem.values)
-                    DropdownMenuItem(value: o, child: Text(o.rotulo)),
-                ],
-                onChanged: (v) => setState(() => _origem = v ?? _origem),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _cep,
-                decoration: const InputDecoration(
-                  labelText: 'Nº da Resolução CEPEX',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _cepUrl,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'Link da Resolução CEPEX',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _objeto,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Objeto'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _obs,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Observações internas',
-                ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _salvando ? null : _salvar,
-                child: const Text('Salvar'),
-              ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     ),
   );

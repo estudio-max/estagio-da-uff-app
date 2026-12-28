@@ -103,7 +103,7 @@ Para **corrigir** os dados de uma concedente, toque nela na lista, altere e salv
    - **Cursos de preferência:** toque em **Escolher cursos**, procure pelo nome do curso ou da cidade e marque quantos quiser. Se a concedente for **Instituição Pública**, os cursos também saem na página pública; nos demais tipos, ficam só no app.
    - Se a concedente for **Instituição Pública**, aparecem também o **nº do processo** e o **nº do convênio na instituição pública**; os dois saem na página pública.
    - **Situação:** *Em tramitação* enquanto estiver sendo preparado; *Com pendência* quando estiver parado à espera de algo; *Concluído* quando estiver assinado e concluído; *Cancelado* se for desfeito.
-   - **Início** e **fim da vigência:** toque no campo e escolha no calendário.
+   - **Início** e **fim da vigência:** digite só os números (`27122031` vira `27/12/2031`) ou toque no ícone do calendário. No calendário, toque no mês e ano, no alto, para ir direto a outro ano. Para limpar a data, apague o texto.
    - **Minuta** (padrão UFF ou externa) e **Origem** (quem procurou quem).
    - **Nº** e **link da Resolução CEPEX**, **objeto** e **observações internas** (opcionais).
 4. Toque em **Salvar**.
@@ -115,6 +115,7 @@ Um convênio **em tramitação** pode ser salvo incompleto, sem número e sem da
 | Aviso | O que fazer |
 |---|---|
 | **Concluído exige número e datas de vigência** | Para marcar como *Concluído*, preencha o número do convênio e as duas datas. Se ainda não tem, deixe *Em tramitação*. |
+| **Data inválida. Use dd/mm/aaaa.** | A data está incompleta ou não existe no calendário (por exemplo, 31/02). Digite o dia, o mês e o ano com quatro algarismos. |
 | **O fim da vigência deve ser depois do início** | Confira as datas: o fim não pode ser igual ou anterior ao início. |
 | **A vigência máxima é de 5 anos** | O convênio pode durar até 5 anos, menos um dia. Exemplo: de 08/09/2026 a 07/09/2031. |
 | **Já existe convênio com este número** | Esse número já está em outro convênio. Confira se não é duplicado. |
@@ -136,7 +137,7 @@ Cada vez que o processo avança, registre a etapa:
 
 1. Abra o convênio e, em **Andamento do processo**, toque em **Registrar etapa**.
 2. Escolha a **etapa**. A lista tem as 16 etapas do processo, até *Extrato de Publicação enviado para o Boletim de Serviço*, e já vem com a seguinte à última registrada. A primeira etapa depende do tipo da concedente: *Documentação incluída* quando ela é **Instituição Pública**, e *Documentação recebida* nos demais tipos.
-3. Confira a **data** (já vem com a de hoje; toque para mudar).
+3. Confira a **data** (já vem com a de hoje; para mudar, digite outra ou toque no ícone do calendário).
 4. Se quiser, escreva uma **observação.**
 5. Toque em **Registrar.**
 

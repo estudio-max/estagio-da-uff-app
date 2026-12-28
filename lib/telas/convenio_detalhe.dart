@@ -374,8 +374,9 @@ class _Etapas extends StatelessWidget {
     var tipo =
         etapas.lastOrNull?.tipo.seguinteEm(lista) ??
         (etapas.isEmpty ? lista.first : lista.last);
-    var data = soData(DateTime.now());
-    final obs = TextEditingController();
+    DateTime? data = soData(DateTime.now());
+    final form = GlobalKey<FormState>();
+    var obs = '';
     final etapa = await showDialog<Etapa>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -383,34 +384,41 @@ class _Etapas extends StatelessWidget {
           title: const Text('Registrar etapa'),
           content: SizedBox(
             width: 460,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<TipoEtapa>(
-                  initialValue: tipo,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Etapa'),
-                  items: [
-                    for (final t in lista)
-                      DropdownMenuItem(
-                        value: t,
-                        child: Text(t.rotulo, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => tipo = v ?? tipo),
-                ),
-                const SizedBox(height: 12),
-                CampoData(
-                  rotulo: 'Data',
-                  valor: data,
-                  aoMudar: (d) => setState(() => data = d ?? data),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: obs,
-                  decoration: const InputDecoration(labelText: 'Observação'),
-                ),
-              ],
+            child: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<TipoEtapa>(
+                    initialValue: tipo,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Etapa'),
+                    items: [
+                      for (final t in lista)
+                        DropdownMenuItem(
+                          value: t,
+                          child: Text(
+                            t.rotulo,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => tipo = v ?? tipo),
+                  ),
+                  const SizedBox(height: 12),
+                  CampoData(
+                    rotulo: 'Data',
+                    valor: data,
+                    obrigatorio: true,
+                    aoMudar: (d) => setState(() => data = d),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    onChanged: (v) => obs = v,
+                    decoration: const InputDecoration(labelText: 'Observação'),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -419,17 +427,20 @@ class _Etapas extends StatelessWidget {
               child: const Text('Cancelar'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(
-                context,
-                Etapa(tipo: tipo, data: data, observacao: obs.text.trim()),
-              ),
+              onPressed: () {
+                final dia = data;
+                if (!form.currentState!.validate() || dia == null) return;
+                Navigator.pop(
+                  context,
+                  Etapa(tipo: tipo, data: dia, observacao: obs.trim()),
+                );
+              },
               child: const Text('Registrar'),
             ),
           ],
         ),
       ),
     );
-    obs.dispose();
     if (etapa == null || !context.mounted) return;
     try {
       await repo.adicionarEtapa(convenioId, etapa);

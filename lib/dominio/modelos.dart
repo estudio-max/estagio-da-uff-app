@@ -232,6 +232,16 @@ String dataBr(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/'
     '${d.year}';
 
+/// Lê uma data digitada em dd/mm/aaaa; `null` se incompleta ou inexistente
+/// (31/02, por exemplo, que o [DateTime] viraria para março).
+DateTime? lerDataBr(String texto) {
+  final m = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$').firstMatch(texto.trim());
+  if (m == null) return null;
+  final [dia, mes, ano] = [for (var i = 1; i <= 3; i++) int.parse(m[i]!)];
+  final data = DateTime(ano, mes, dia);
+  return data.year == ano && data.month == mes && data.day == dia ? data : null;
+}
+
 class Concedente {
   const Concedente({
     required this.razaoSocial,
