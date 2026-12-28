@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../dominio/modelos.dart';
@@ -327,13 +328,72 @@ class Secao extends StatelessWidget {
   }
 }
 
-/// Campo de data que abre o seletor; mostra dd/mm/aaaa.
-class CampoData extends StatelessWidget {
+/// Primeira e última data aceitas nos campos de data, digitadas ou escolhidas
+/// no calendário.
+final _primeiraData = DateTime(1990);
+final _ultimaData = DateTime(2100, 12, 31);
+
+/// Põe as barras de dd/mm/aaaa enquanto a pessoa digita só os números. Também
+/// aceita dia e mês com um algarismo, se a pessoa digitar a barra ("1/2/2031").
+class FormatadorData extends TextInputFormatter {
+  static final _naoDigito = RegExp(r'\D');
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    var texto = newValue.text;
+    var cursor = newValue.selection.isValid
+        ? newValue.selection.end
+        : texto.length;
+    // Só ao inserir: apagar um algarismo do dia não pode virar "0" + o outro.
+    if (texto.length > oldValue.text.length) {
+      for (final parte in [
+        RegExp(r'^()(\d)[/.-]'),
+        RegExp(r'^(\d\d[/.-])(\d)[/.-]'),
+      ]) {
+        final m = parte.firstMatch(texto);
+        if (m == null) continue;
+        final inicio = m[1]!.length;
+        texto = texto.replaceRange(inicio, inicio, '0');
+        if (cursor > inicio) cursor++;
+      }
+    }
+    var digitos = texto.replaceAll(_naoDigito, '');
+    if (digitos.length > 8) digitos = digitos.substring(0, 8);
+    final antes = texto
+        .substring(0, cursor)
+        .replaceAll(_naoDigito, '')
+        .length
+        .clamp(0, digitos.length);
+    return TextEditingValue(
+      text: _comBarras(digitos),
+      selection: TextSelection.collapsed(
+        offset: _comBarras(digitos.substring(0, antes)).length,
+      ),
+    );
+  }
+
+  static String _comBarras(String d) => [
+    d.substring(0, d.length.clamp(0, 2)),
+    if (d.length > 2) d.substring(2, d.length.clamp(2, 4)),
+    if (d.length > 4) d.substring(4),
+  ].join('/');
+}
+
+/// Campo de data em dd/mm/aaaa: a pessoa digita ou escolhe no calendário, pelo
+/// ícone. Fica dentro de um [Form], que barra o salvamento da data inválida.
+///
+/// [aoMudar] recebe `null` enquanto a data está vazia, incompleta ou inválida.
+/// [valor] só preenche o campo quando ele é criado.
+class CampoData extends StatefulWidget {
   const CampoData({
     required this.rotulo,
     required this.valor,
     required this.aoMudar,
     this.erro,
+    this.obrigatorio = false,
     super.key,
   });
 
@@ -341,34 +401,90 @@ class CampoData extends StatelessWidget {
   final DateTime? valor;
   final ValueChanged<DateTime?> aoMudar;
   final String? erro;
+  final bool obrigatorio;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () async {
-      final escolhida = await showDatePicker(
-        context: context,
-        initialDate: valor ?? DateTime.now(),
-        firstDate: DateTime(1990),
-        lastDate: DateTime(2100),
-        locale: const Locale('pt', 'BR'),
-      );
-      if (escolhida != null) aoMudar(soData(escolhida));
-    },
-    child: InputDecorator(
-      decoration: InputDecoration(
-        labelText: rotulo,
-        errorText: erro,
-        suffixIcon: valor == null
-            ? const Icon(Icons.calendar_today, size: 18)
-            : IconButton(
-                tooltip: 'Limpar',
-                icon: const Icon(Icons.clear, size: 18),
-                onPressed: () => aoMudar(null),
-              ),
-      ),
-      child: Text(valor == null ? '' : dataBr(valor!)),
-    ),
+  State<CampoData> createState() => _CampoDataState();
+}
+
+class _CampoDataState extends State<CampoData>
+    with AutomaticKeepAliveClientMixin {
+  late final _texto = TextEditingController(
+    text: widget.valor == null ? '' : dataBr(widget.valor!),
   );
+
+  /// Mantém o texto incompleto quando a lista rola e o campo sai da tela.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _texto.dispose();
+    super.dispose();
+  }
+
+  static bool _noIntervalo(DateTime d) =>
+      !d.isBefore(_primeiraData) && !d.isAfter(_ultimaData);
+
+  void _digitou(String texto) {
+    final data = lerDataBr(texto);
+    widget.aoMudar(data != null && _noIntervalo(data) ? data : null);
+  }
+
+  String? _validar(String? texto) {
+    if (texto == null || texto.isEmpty) {
+      return widget.obrigatorio ? 'Informe a data.' : null;
+    }
+    // Data já gravada fora do intervalo não impede de salvar o resto.
+    final valor = widget.valor;
+    if (valor != null && texto == dataBr(valor)) return null;
+    final data = lerDataBr(texto);
+    if (data == null) return 'Data inválida. Use dd/mm/aaaa.';
+    if (!_noIntervalo(data)) {
+      return 'Use uma data entre ${_primeiraData.year} e ${_ultimaData.year}.';
+    }
+    return null;
+  }
+
+  Future<void> _abrirCalendario() async {
+    final atual = widget.valor;
+    final escolhida = await showDatePicker(
+      context: context,
+      initialDate: atual != null && _noIntervalo(atual)
+          ? atual
+          : DateTime.now(),
+      firstDate: _primeiraData,
+      lastDate: _ultimaData,
+      locale: const Locale('pt', 'BR'),
+    );
+    if (escolhida == null || !mounted) return;
+    _texto.text = dataBr(escolhida);
+    widget.aoMudar(soData(escolhida));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return TextFormField(
+      controller: _texto,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FormatadorData()],
+      autovalidateMode: AutovalidateMode.onUnfocus,
+      validator: _validar,
+      onChanged: _digitou,
+      decoration: InputDecoration(
+        labelText: widget.rotulo,
+        hintText: 'dd/mm/aaaa',
+        errorText: widget.erro,
+        errorMaxLines: 3,
+        suffixIcon: IconButton(
+          tooltip: 'Abrir calendário',
+          icon: const Icon(Icons.calendar_today, size: 18),
+          onPressed: _abrirCalendario,
+        ),
+      ),
+    );
+  }
 }
 
 void avisar(BuildContext context, String mensagem) {
