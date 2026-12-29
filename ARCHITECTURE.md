@@ -35,7 +35,7 @@ flowchart LR
 
 **Região:** `southamerica-east1` (São Paulo) para Cloud SQL, Functions e Data Connect.
 
-**Cache do app web no Hosting (08/12/2026):** `/` e os arquivos `.html`, `.js`, `.mjs`, `.json`, `.wasm` e `.bin` vão com `Cache-Control: no-cache` (`firebase.json`). O navegador confere a cada abertura se o arquivo mudou, e a versão nova aparece logo depois do deploy. Com o padrão do Hosting (1 hora), a Divisão continuava vendo a versão anterior. Imagens e fontes ficam com o padrão. A página pública (`/convenios`) não muda: a Function define o cache dela (RN01).
+**Cache do app web no Hosting (08/12/2026):** `/` e os arquivos `.html`, `.js`, `.mjs`, `.json`, `.wasm`, `.bin`, `.otf` e `.ttf` vão com `Cache-Control: no-cache` (`firebase.json`). O navegador confere a cada abertura se o arquivo mudou, e a versão nova aparece logo depois do deploy. Com o padrão do Hosting (1 hora), a Divisão continuava vendo a versão anterior. As fontes entraram em 29/12/2026: a fonte dos ícones só leva os ícones usados no build, e o código novo com a fonte antiga em cache mostrava em branco um ícone recém-incluído (a lixeira do PD15). As imagens ficam com o padrão. A página pública (`/convenios`) não muda: a Function define o cache dela (RN01).
 
 ## 3. Modelo de dados
 
