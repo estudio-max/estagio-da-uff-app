@@ -34,8 +34,6 @@ class ConveniosPage extends StatefulWidget {
 class _ConveniosPageState extends State<ConveniosPage> {
   var _filtro = const FiltroConvenios();
   final _busca = TextEditingController();
-  final _de = TextEditingController();
-  final _ate = TextEditingController();
   int _pagina = 1;
   final _rolagem = ScrollController();
   // Guardados para não reabrir os streams a cada busca ou filtro.
@@ -54,35 +52,15 @@ class _ConveniosPageState extends State<ConveniosPage> {
   @override
   void dispose() {
     _busca.dispose();
-    _de.dispose();
-    _ate.dispose();
     _rolagem.dispose();
     super.dispose();
   }
 
   /// Muda busca ou filtro e volta à primeira página.
-  void _filtrar(FiltroConvenios filtro) {
-    setState(() {
-      _filtro = filtro;
-      _pagina = 1;
-    });
-    // Atalho ou situação mudou a faixa: os campos acompanham. Quando ela veio
-    // dos próprios campos, o texto já bate e o cursor não se mexe.
-    final faixa = filtro.venceEm;
-    final min = faixa?.min ?? 0;
-    if ((int.tryParse(_de.text) ?? 0) != min) {
-      _de.text = min == 0 ? '' : '$min';
-    }
-    if (int.tryParse(_ate.text) != faixa?.max) {
-      _ate.text = '${faixa?.max ?? ''}';
-    }
-  }
-
-  void _filtrarFaixa() => _filtrar(
-    _filtro.comVenceEm(
-      FaixaDias.de(int.tryParse(_de.text), int.tryParse(_ate.text)),
-    ),
-  );
+  void _filtrar(FiltroConvenios filtro) => setState(() {
+    _filtro = filtro;
+    _pagina = 1;
+  });
 
   void _limparFiltros() {
     _busca.clear();
@@ -210,9 +188,6 @@ class _ConveniosPageState extends State<ConveniosPage> {
                           resultado: lista.length,
                           total: todos.length,
                           busca: _busca,
-                          de: _de,
-                          ate: _ate,
-                          aoMudarFaixa: _filtrarFaixa,
                           aoFiltrar: _filtrar,
                           aoLimpar: _limparFiltros,
                         ),
@@ -299,9 +274,6 @@ class _Filtros extends StatelessWidget {
     required this.resultado,
     required this.total,
     required this.busca,
-    required this.de,
-    required this.ate,
-    required this.aoMudarFaixa,
     required this.aoFiltrar,
     required this.aoLimpar,
   });
@@ -313,38 +285,8 @@ class _Filtros extends StatelessWidget {
   final int resultado;
   final int total;
   final TextEditingController busca;
-
-  /// PD17: as pontas da faixa de dias de "Vence em".
-  final TextEditingController de;
-  final TextEditingController ate;
-  final VoidCallback aoMudarFaixa;
   final ValueChanged<FiltroConvenios> aoFiltrar;
   final VoidCallback aoLimpar;
-
-  static const _estiloFaixa = TextStyle(fontSize: 14, color: Cores.texto);
-
-  Widget _dias(String nome, TextEditingController campo) => SizedBox(
-    width: 76,
-    child: Semantics(
-      label: 'Vence em, $nome, em dias',
-      child: TextField(
-        key: ValueKey('vence-em-$nome'),
-        controller: campo,
-        keyboardType: TextInputType.number,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(4),
-        ],
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 14),
-        decoration: const InputDecoration(
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        ),
-        onChanged: (_) => aoMudarFaixa(),
-      ),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) => PainelFiltros(
@@ -381,43 +323,11 @@ class _Filtros extends StatelessWidget {
         todos: contagem.todosTipos,
         aoMudar: (t) => aoFiltrar(filtro.comTipos(t)),
       ),
-      GrupoFiltro(
-        nome: 'Vence em',
-        opcoes: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('de', style: _estiloFaixa),
-              const SizedBox(width: 8),
-              _dias('de', de),
-              const SizedBox(width: 8),
-              const Text('a', style: _estiloFaixa),
-              const SizedBox(width: 8),
-              _dias('até', ate),
-              const SizedBox(width: 8),
-              const Text('dias', style: _estiloFaixa),
-              const SizedBox(width: 8),
-            ],
-          ),
-          for (final dias in faixasVencimento)
-            FilterChip(
-              label: rotuloContagem('até $dias dias', contagem.venceEm[dias]!),
-              selected: filtro.venceEm == FaixaDias.ate(dias),
-              labelStyle: estiloChip(filtro.venceEm == FaixaDias.ate(dias)),
-              onSelected: (marcado) => aoFiltrar(
-                filtro.comVenceEm(marcado ? FaixaDias.ate(dias) : null),
-              ),
-            ),
-        ],
+      _FraseVencimento(
+        faixa: filtro.venceEm,
+        maiorPrazo: contagem.maiorPrazo,
+        aoMudar: (f) => aoFiltrar(filtro.comVenceEm(f)),
       ),
-      if (filtro.venceEm?.invertida ?? false)
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Text(
-            'O primeiro número de dias precisa ser menor ou igual ao segundo.',
-            style: TextStyle(fontSize: 13, color: Cores.alertaTexto),
-          ),
-        ),
       LinhaResultado(
         ativo: filtro.ativo,
         resultado: resultado,
@@ -443,6 +353,148 @@ class _Filtros extends StatelessWidget {
             : null,
       ),
     ],
+  );
+}
+
+/// PD17: "Com vencimento entre __ e __ dias", com os campos como lacunas da
+/// frase. Sem filtro, mostram 0 e o prazo do vigente mais distante de vencer:
+/// entre esses dois valores cabe a lista inteira.
+class _FraseVencimento extends StatefulWidget {
+  const _FraseVencimento({
+    required this.faixa,
+    required this.maiorPrazo,
+    required this.aoMudar,
+  });
+
+  final FaixaDias? faixa;
+  final int maiorPrazo;
+  final ValueChanged<FaixaDias?> aoMudar;
+
+  @override
+  State<_FraseVencimento> createState() => _FraseVencimentoState();
+}
+
+class _FraseVencimentoState extends State<_FraseVencimento> {
+  late final _de = TextEditingController(text: '$_min');
+  late final _ate = TextEditingController(text: '$_max');
+  late final _focoDe = FocusNode()..addListener(_completar);
+  late final _focoAte = FocusNode()..addListener(_completar);
+
+  int get _min => widget.faixa?.min ?? 0;
+  int get _max => widget.faixa?.max ?? widget.maiorPrazo;
+
+  // Campo vazio vale o padrão; acima do maior prazo dá no mesmo que ele.
+  int get _minDigitado => int.tryParse(_de.text) ?? 0;
+  int get _maxDigitado =>
+      math.min(int.tryParse(_ate.text) ?? widget.maiorPrazo, widget.maiorPrazo);
+
+  @override
+  void didUpdateWidget(_FraseVencimento antes) {
+    super.didUpdateWidget(antes);
+    // A faixa mudou por fora (limpar, outra situação, dados novos). Quando ela
+    // veio do próprio campo, o valor já bate e o cursor não se mexe.
+    if (!_focoDe.hasFocus || _minDigitado != _min) _escrever(_de, _min);
+    if (!_focoAte.hasFocus || _maxDigitado != _max) _escrever(_ate, _max);
+  }
+
+  @override
+  void dispose() {
+    _focoDe.dispose();
+    _focoAte.dispose();
+    _de.dispose();
+    _ate.dispose();
+    super.dispose();
+  }
+
+  void _escrever(TextEditingController campo, int valor) {
+    if (campo.text != '$valor') campo.text = '$valor';
+  }
+
+  /// Ao sair do campo, o que ficou vazio volta ao valor padrão.
+  void _completar() {
+    if (!_focoDe.hasFocus) _escrever(_de, _min);
+    if (!_focoAte.hasFocus) _escrever(_ate, _max);
+  }
+
+  void _mudou() => widget.aoMudar(
+    FaixaDias.de(
+      _minDigitado,
+      _maxDigitado == widget.maiorPrazo ? null : _maxDigitado,
+    ),
+  );
+
+  WidgetSpan _lacuna(
+    String nome,
+    TextEditingController campo,
+    FocusNode foco,
+  ) => WidgetSpan(
+    alignment: PlaceholderAlignment.baseline,
+    baseline: TextBaseline.alphabetic,
+    child: SizedBox(
+      width: 56,
+      child: Semantics(
+        label: 'Vencimento, $nome, em dias',
+        child: TextField(
+          key: ValueKey('vencimento-$nome'),
+          controller: campo,
+          focusNode: foco,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(4),
+          ],
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: Cores.marinho,
+          ),
+          decoration: const InputDecoration(
+            isDense: true,
+            filled: false,
+            contentPadding: EdgeInsets.symmetric(vertical: 4),
+            border: UnderlineInputBorder(),
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: Cores.textoFraco),
+            ),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: Cores.azul, width: 2),
+            ),
+          ),
+          onChanged: (_) => _mudou(),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              const TextSpan(text: 'Com vencimento entre '),
+              _lacuna('de', _de, _focoDe),
+              const TextSpan(text: ' e '),
+              _lacuna('até', _ate, _focoAte),
+              const TextSpan(text: ' dias'),
+            ],
+          ),
+          style: const TextStyle(fontSize: 15, color: Cores.texto),
+        ),
+        if (_min > _max)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'O primeiro número de dias precisa ser menor ou igual ao segundo.',
+              style: TextStyle(fontSize: 13, color: Cores.alertaTexto),
+            ),
+          ),
+      ],
+    ),
   );
 }
 

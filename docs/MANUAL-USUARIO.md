@@ -40,9 +40,9 @@ Na seção **Convênios**:
 - **Busca:** digite no campo de cima parte da razão social ou do nome fantasia da concedente, o número do convênio (por exemplo, `PR-212/2026`) ou o número do processo SEI. A lista se ajusta enquanto você digita.
 - **Situação:** toque em um dos botões abaixo da busca para ver só os convênios nessa situação; cada botão mostra quantos há. Toque em **Todos** para voltar a ver todas.
 - **Tipo:** toque em **Instituição Pública**, **Instituição Privada** ou outro tipo de concedente para ver só os convênios desse tipo. Dá para marcar mais de um; toque de novo para desmarcar, ou em **Todos os tipos**.
-- **Combinar filtros:** os filtros valem juntos. Para ver os convênios públicos prestes a vencer, toque em **até 30 dias** e em **Instituição Pública**; para os que já venceram, toque em **Vencido**, que substitui o prazo e mantém o tipo. O número em cada botão mostra quantos convênios ele traz com os outros filtros ligados. **Limpar filtros** tira todos de uma vez.
+- **Combinar filtros:** os filtros valem juntos. Para ver os convênios públicos prestes a vencer, complete a frase **Com vencimento entre 0 e 30 dias** e toque em **Instituição Pública**; para os que já venceram, toque em **Vencido**, que substitui o prazo e mantém o tipo. O número em cada botão mostra quantos convênios ele traz com os outros filtros ligados. **Limpar filtros** tira todos de uma vez.
 - **Exportar planilha:** o botão **Exportar planilha** salva um arquivo `.csv`, que o Excel abre, com os convênios que estão na tela (com a busca e os filtros aplicados). As colunas seguem a planilha da Divisão.
-- **Vence em:** digite a faixa de dias (por exemplo, de **31** a **60** dias) para ver só os convênios vigentes que vencem nesse prazo, a começar pelo que vence antes. Um dos campos pode ficar vazio. Os botões **até 30 dias**, **até 90 dias**, **até 180 dias** e **até 365 dias** são atalhos; toque de novo no mesmo botão para tirar o filtro.
+- **Com vencimento entre … e … dias:** complete as duas lacunas da frase (por exemplo, entre **31** e **60** dias) para ver só os convênios vigentes que vencem nesse prazo, a começar pelo que vence antes. Os campos começam com **0** e com os dias que faltam para o convênio mais distante de vencer; assim, a lista aparece inteira, inclusive os vencidos e os em tramitação.
 - **Com aviso da importação:** quando a importação das planilhas grava um convênio com algum problema (por exemplo, uma data que não pôde ser lida ou um CNPJ inválido), aparece este botão, com o número de convênios. Toque nele para ver só esses convênios e corrigi-los. Ele some quando não há mais avisos pendentes.
 
 O que significa cada etiqueta colorida:
@@ -181,4 +181,4 @@ Verifique a conexão com a internet e tente de novo. Se persistir, avise quem ad
 
 ## O que ainda não existe nesta versão
 
-Estão previstos, mas **ainda não funcionam**: a página pública de consulta para empresas e o painel com gráficos. Os avisos automáticos de vencimento já estão prontos, mas só começam a chegar por e-mail quando o envio for configurado no servidor; até lá, use o filtro **Vence em** da lista de convênios.
+Estão previstos, mas **ainda não funcionam**: a página pública de consulta para empresas e o painel com gráficos. Os avisos automáticos de vencimento já estão prontos, mas só começam a chegar por e-mail quando o envio for configurado no servidor; até lá, use o filtro **Com vencimento entre** da lista de convênios.

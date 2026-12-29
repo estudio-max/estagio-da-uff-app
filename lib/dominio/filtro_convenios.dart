@@ -32,8 +32,6 @@ class ItemConvenio {
 class FaixaDias {
   const FaixaDias({this.min = 0, this.max});
 
-  const FaixaDias.ate(int dias) : this(max: dias);
-
   /// Dos dois campos da tela; nulo quando não limitam nada.
   static FaixaDias? de(int? min, int? max) => (min ?? 0) == 0 && max == null
       ? null
@@ -45,17 +43,22 @@ class FaixaDias {
   /// "De" maior que "até": nenhum convênio cabe, e a tela avisa.
   bool get invertida => max != null && min > max!;
 
-  /// Só os vigentes vencem (RF05), como em [Convenio.venceEm].
-  bool contem(Convenio c, DateTime hoje) {
+  /// Dias até o vencimento; nulo quando o convênio não é vigente, porque só os
+  /// vigentes vencem (RF05), como em [Convenio.venceEm].
+  static int? ateVencer(Convenio c, DateTime hoje) {
     final fim = c.fimVigencia;
-    if (fim == null || c.vigencia(hoje) != Vigencia.vigente) return false;
+    if (fim == null || c.vigencia(hoje) != Vigencia.vigente) return null;
     // Em UTC, para o horário de verão não encurtar um dia.
-    final dias = DateTime.utc(
+    return DateTime.utc(
       fim.year,
       fim.month,
       fim.day,
     ).difference(DateTime.utc(hoje.year, hoje.month, hoje.day)).inDays;
-    return dias >= min && (max == null || dias <= max!);
+  }
+
+  bool contem(Convenio c, DateTime hoje) {
+    final dias = ateVencer(c, hoje);
+    return dias != null && dias >= min && (max == null || dias <= max!);
   }
 
   @override
@@ -101,8 +104,8 @@ class FiltroConvenios {
 
   FiltroConvenios soComAvisos(bool v) => _copia(comAvisos: v);
 
-  /// Só os vigentes vencem: outra situação tira o prazo, para trocar de "até
-  /// 30 dias" para "Vencido" num toque.
+  /// Só os vigentes vencem: outra situação tira o prazo, para ir
+  /// de um prazo para "Vencido" num toque.
   FiltroConvenios comVigencia(Vigencia? v) =>
       _comPrazo(v, v == null || v == Vigencia.vigente ? venceEm : null);
 
@@ -166,16 +169,13 @@ class FiltroConvenios {
     final semAvisos = soComAvisos(false);
     final c = ContagemFiltros._();
     for (final i in itens) {
+      final dias = FaixaDias.ateVencer(i.convenio, hoje) ?? 0;
+      if (dias > c.maiorPrazo) c.maiorPrazo = dias;
       if (semPrazo.aceita(i, hoje)) {
         final noPrazo = venceEm?.contem(i.convenio, hoje) ?? true;
         if (noPrazo) c.todasVigencias++;
         if (noPrazo || i.vigencia != Vigencia.vigente) {
           c.vigencias[i.vigencia] = c.vigencias[i.vigencia]! + 1;
-        }
-        for (final dias in faixasVencimento) {
-          if (i.convenio.venceEm(hoje, dias)) {
-            c.venceEm[dias] = c.venceEm[dias]! + 1;
-          }
         }
       }
       if (semTipos.aceita(i, hoje)) {
@@ -198,7 +198,10 @@ class ContagemFiltros {
 
   int todasVigencias = 0;
   final vigencias = {for (final v in Vigencia.values) v: 0};
-  final venceEm = {for (final d in faixasVencimento) d: 0};
+
+  /// Dias até vencer o vigente mais distante, sem olhar os filtros: o valor
+  /// padrão do segundo campo da faixa.
+  int maiorPrazo = 0;
   int todosTipos = 0;
   final tipos = {for (final t in TipoConcedente.values) t: 0};
   int comAvisos = 0;

@@ -685,7 +685,7 @@ void main() {
     );
     expect(find.textContaining('PR-LONGE/2026'), findsOneWidget);
 
-    await tester.tap(find.text('até 30 dias'));
+    await tester.enterText(find.byKey(const ValueKey('vencimento-até')), '30');
     await tester.pumpAndSettle();
     expect(find.textContaining('PR-PERTO/2026'), findsOneWidget);
     expect(find.textContaining('PR-LONGE/2026'), findsNothing);
@@ -732,7 +732,10 @@ void main() {
       );
       expect(find.text('Limpar filtros'), findsNothing);
 
-      await tester.tap(find.text('até 30 dias'));
+      await tester.enterText(
+        find.byKey(const ValueKey('vencimento-até')),
+        '30',
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilterChip, 'Instituição Pública'));
       await tester.pumpAndSettle();
@@ -771,8 +774,8 @@ void main() {
     });
   });
 
-  testWidgets('PD17: a faixa de dias digitada filtra, e os atalhos preenchem '
-      'os campos', (tester) async {
+  testWidgets('PD17: a faixa de dias digitada filtra, e os campos voltam ao '
+      'padrão: 0 e o prazo mais distante', (tester) async {
     await abrir(
       tester,
       Scaffold(
@@ -793,9 +796,12 @@ void main() {
         ),
       ),
     );
-    final de = find.byKey(const ValueKey('vence-em-de'));
-    final ate = find.byKey(const ValueKey('vence-em-até'));
+    final de = find.byKey(const ValueKey('vencimento-de'));
+    final ate = find.byKey(const ValueKey('vencimento-até'));
     String texto(Finder f) => tester.widget<TextField>(f).controller!.text;
+
+    expect((texto(de), texto(ate)), ('0', '200'));
+    expect(find.text('Limpar filtros'), findsNothing);
 
     await tester.enterText(de, '45');
     await tester.enterText(ate, '60');
@@ -804,24 +810,33 @@ void main() {
     expect(find.textContaining('PR-D45'), findsOneWidget);
     expect(find.textContaining('PR-D60'), findsOneWidget);
 
-    // Só o primeiro campo: daí em diante.
+    // Campo vazio vale o padrão, que volta a aparecer ao sair dele.
     await tester.enterText(ate, '');
     await tester.pumpAndSettle();
     expect(find.text('Mostrando 3 de 4'), findsOneWidget);
+    expect(texto(ate), '');
+    await tester.showKeyboard(de);
+    await tester.pumpAndSettle();
+    expect(texto(ate), '200');
 
     await tester.enterText(ate, '30');
     await tester.pumpAndSettle();
     expect(find.textContaining('precisa ser menor ou igual'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilterChip, 'até 90 dias'));
+    // Os dois padrões digitados à mão são o mesmo que não filtrar.
+    await tester.enterText(de, '0');
+    await tester.enterText(ate, '9999');
     await tester.pumpAndSettle();
-    expect((texto(de), texto(ate)), ('', '90'));
+    expect(find.text('Limpar filtros'), findsNothing);
+
+    await tester.enterText(ate, '90');
+    await tester.pumpAndSettle();
     expect(find.text('Mostrando 3 de 4'), findsOneWidget);
     expect(find.textContaining('precisa ser menor ou igual'), findsNothing);
 
     await tester.tap(find.text('Limpar filtros'));
     await tester.pumpAndSettle();
-    expect((texto(de), texto(ate)), ('', ''));
+    expect((texto(de), texto(ate)), ('0', '200'));
     expect(find.text('4 convênios'), findsOneWidget);
   });
 

@@ -57,7 +57,7 @@ void main() {
   ];
 
   test('públicos que vencem em 30 dias: primeiro o que vence antes', () {
-    const f = FiltroConvenios(venceEm: FaixaDias.ate(30), tipos: {publica});
+    const f = FiltroConvenios(venceEm: FaixaDias(max: 30), tipos: {publica});
     expect(numeros(f), ['PU-5', 'PU-20']);
   });
 
@@ -75,7 +75,7 @@ void main() {
     expect(faixa(21, 59), isEmpty);
     expect(FaixaDias.de(null, null), isNull);
     expect(FaixaDias.de(0, null), isNull);
-    expect(FaixaDias.de(0, 30), const FaixaDias.ate(30));
+    expect(FaixaDias.de(0, 30), const FaixaDias(max: 30));
     expect(const FaixaDias(min: 60, max: 30).invertida, isTrue);
     expect(faixa(60, 30), isEmpty);
   });
@@ -84,7 +84,7 @@ void main() {
     for (var fim = -2; fim <= 400; fim++) {
       final c = item('c', publica, fimEmDias: fim).convenio;
       for (final d in faixasVencimento) {
-        expect(FaixaDias.ate(d).contem(c, hoje), c.venceEm(hoje, d));
+        expect(FaixaDias(max: d).contem(c, hoje), c.venceEm(hoje, d));
       }
     }
   });
@@ -102,12 +102,15 @@ void main() {
   });
 
   test('situação e prazo que não combinam se substituem', () {
-    const prazo = FiltroConvenios(venceEm: FaixaDias.ate(30), tipos: {publica});
+    const prazo = FiltroConvenios(
+      venceEm: FaixaDias(max: 30),
+      tipos: {publica},
+    );
     final vencidos = prazo.comVigencia(Vigencia.vencido);
     expect(vencidos.venceEm, isNull);
     expect(vencidos.tipos, {publica});
     expect(numeros(vencidos), ['PU-V3', 'PU-V40']);
-    expect(vencidos.comVenceEm(const FaixaDias.ate(30)).vigencia, isNull);
+    expect(vencidos.comVenceEm(const FaixaDias(max: 30)).vigencia, isNull);
     // Vigente combina com o prazo; tirar um não mexe no outro.
     final vigentes = prazo.comVigencia(Vigencia.vigente);
     expect(vigentes.venceEm, prazo.venceEm);
@@ -121,10 +124,10 @@ void main() {
       const FiltroConvenios(tipos: {publica}),
       const FiltroConvenios(
         tipos: {publica, ensino},
-        venceEm: FaixaDias.ate(30),
+        venceEm: FaixaDias(max: 30),
       ),
       const FiltroConvenios(vigencia: Vigencia.vencido, busca: 'pu-'),
-      const FiltroConvenios(comAvisos: true, venceEm: FaixaDias.ate(90)),
+      const FiltroConvenios(comAvisos: true, venceEm: FaixaDias(max: 90)),
     ]) {
       final n = f.contar(itens, hoje);
       int total(FiltroConvenios g) => g.aplicar(itens, hoje).length;
@@ -134,9 +137,8 @@ void main() {
       for (final v in Vigencia.values) {
         expect(n.vigencias[v], total(f.comVigencia(v)));
       }
-      for (final d in faixasVencimento) {
-        expect(n.venceEm[d], total(f.comVenceEm(FaixaDias.ate(d))));
-      }
+      // O dos vigentes, sem olhar os filtros.
+      expect(n.maiorPrazo, 60);
       for (final t in TipoConcedente.values) {
         expect(n.tipos[t], total(f.comTipos({t})));
       }
