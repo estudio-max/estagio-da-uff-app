@@ -431,7 +431,7 @@ class _FraseVencimentoState extends State<_FraseVencimento> {
     alignment: PlaceholderAlignment.baseline,
     baseline: TextBaseline.alphabetic,
     child: SizedBox(
-      width: 56,
+      width: 64,
       child: Semantics(
         label: 'Vencimento, $nome, em dias',
         child: TextField(
@@ -451,15 +451,7 @@ class _FraseVencimentoState extends State<_FraseVencimento> {
           ),
           decoration: const InputDecoration(
             isDense: true,
-            filled: false,
-            contentPadding: EdgeInsets.symmetric(vertical: 4),
-            border: UnderlineInputBorder(),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Cores.textoFraco),
-            ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Cores.azul, width: 2),
-            ),
+            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           ),
           onChanged: (_) => _mudou(),
         ),
