@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/repositorio.dart';
@@ -163,6 +162,13 @@ class _Resumo extends StatelessWidget {
             color: Cores.marinho,
           ),
           estiloFantasia: tema.bodyLarge?.copyWith(color: Cores.texto),
+          acao: nomes.razaoSocial.isEmpty
+              ? null
+              : BotaoCopiar(
+                  texto: nomes.razaoSocial,
+                  dica: 'Copiar razão social',
+                  aviso: 'Razão social copiada.',
+                ),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -191,16 +197,10 @@ class _Resumo extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Copiar número do processo SEI',
-                icon: const Icon(Icons.copy, size: 18),
-                visualDensity: VisualDensity.compact,
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: c.processoSei));
-                  if (context.mounted) {
-                    avisar(context, 'Número do processo SEI copiado.');
-                  }
-                },
+              BotaoCopiar(
+                texto: c.processoSei,
+                dica: 'Copiar número do processo SEI',
+                aviso: 'Número do processo SEI copiado.',
               ),
             ],
           ),
@@ -451,6 +451,39 @@ class _Etapas extends StatelessWidget {
     }
   }
 
+  /// PD15: etapa registrada por engano; pede confirmação antes de apagar.
+  Future<void> _excluir(BuildContext context, Etapa etapa) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Excluir etapa?'),
+        content: Text(
+          'A etapa "${etapa.tipo.rotulo}", de ${dataBr(etapa.data)}, sai do '
+          'andamento do processo. A exclusão fica registrada no histórico.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await repo.excluirEtapa(convenioId, etapa);
+      if (context.mounted) avisar(context, 'Etapa excluída.');
+    } on Exception {
+      if (context.mounted) {
+        avisar(context, 'Não foi possível excluir a etapa.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => StreamBuilder<List<Etapa>>(
     stream: repo.etapas(convenioId),
@@ -471,7 +504,11 @@ class _Etapas extends StatelessWidget {
             )
           else
             for (var i = 0; i < etapas.length; i++)
-              _PassoEtapa(etapas[i], ultimo: i == etapas.length - 1),
+              _PassoEtapa(
+                etapas[i],
+                ultimo: i == etapas.length - 1,
+                aoExcluir: () => _excluir(context, etapas[i]),
+              ),
         ],
       );
     },
@@ -480,10 +517,11 @@ class _Etapas extends StatelessWidget {
 
 /// Um passo da linha do tempo das etapas: marca, traço até o próximo e texto.
 class _PassoEtapa extends StatelessWidget {
-  const _PassoEtapa(this.e, {required this.ultimo});
+  const _PassoEtapa(this.e, {required this.ultimo, required this.aoExcluir});
 
   final Etapa e;
   final bool ultimo;
+  final VoidCallback aoExcluir;
 
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
@@ -549,6 +587,23 @@ class _PassoEtapa extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(width: 4),
+        Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox.square(
+            dimension: 28,
+            child: IconButton(
+              tooltip: 'Excluir etapa',
+              padding: EdgeInsets.zero,
+              icon: const Icon(
+                Icons.delete_outline,
+                size: 20,
+                color: Cores.textoFraco,
+              ),
+              onPressed: aoExcluir,
+            ),
+          ),
+        ),
       ],
     ),
   );
@@ -563,6 +618,8 @@ class _Historico extends StatelessWidget {
   String _descricao(RegistroHistorico r) => switch (r.acao) {
     'criado' => 'criou o convênio',
     'etapa' => 'registrou a etapa ${TipoEtapa.de(r.campos.firstOrNull).rotulo}',
+    'etapa_excluida' =>
+      'excluiu a etapa ${TipoEtapa.de(r.campos.firstOrNull).rotulo}',
     'importado' => 'importou do estagio.uff.br (Drupal)',
     'reimportado' =>
       'atualizou pela importação do Drupal: '

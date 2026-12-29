@@ -46,6 +46,7 @@ class NomeConcedente extends StatelessWidget {
     this.fantasia = '',
     this.estilo,
     this.estiloFantasia,
+    this.acao,
     super.key,
   });
 
@@ -54,20 +55,31 @@ class NomeConcedente extends StatelessWidget {
   final TextStyle? estilo;
   final TextStyle? estiloFantasia;
 
+  /// Botão ao lado da razão social (ex.: copiar).
+  final Widget? acao;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(
-        razaoSocial,
-        style:
-            estilo ??
-            const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: Cores.marinho,
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              razaoSocial,
+              style:
+                  estilo ??
+                  const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Cores.marinho,
+                  ),
             ),
+          ),
+          ?acao,
+        ],
       ),
       if (fantasia.isNotEmpty)
         Text(
@@ -493,6 +505,31 @@ void avisar(BuildContext context, String mensagem) {
     ..showSnackBar(
       SnackBar(content: Text(mensagem), behavior: SnackBarBehavior.floating),
     );
+}
+
+/// Ícone que copia [texto] e mostra [aviso].
+class BotaoCopiar extends StatelessWidget {
+  const BotaoCopiar({
+    required this.texto,
+    required this.dica,
+    required this.aviso,
+    super.key,
+  });
+
+  final String texto;
+  final String dica;
+  final String aviso;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: dica,
+    icon: const Icon(Icons.copy, size: 18),
+    visualDensity: VisualDensity.compact,
+    onPressed: () async {
+      await Clipboard.setData(ClipboardData(text: texto));
+      if (context.mounted) avisar(context, aviso);
+    },
+  );
 }
 
 /// Itens por página nas listas do app, como na página pública (`POR_PAGINA`).

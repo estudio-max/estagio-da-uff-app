@@ -426,6 +426,34 @@ void main() {
       expect(c.toMap()['etapa_atual'], 'documentacao_pendencia');
     });
 
+    test('PD15: excluir a etapa atual volta à anterior; sem etapas, limpa', () {
+      final analise = Etapa(
+        id: 'a',
+        tipo: TipoEtapa.analise,
+        data: DateTime(2026, 9, 10),
+      );
+      final despacho = Etapa(
+        id: 'b',
+        tipo: TipoEtapa.despachoProReitora,
+        data: DateTime(2026, 9, 12),
+      );
+      final c = comEtapaRegistrada(
+        comEtapaRegistrada(novoConvenio(), analise),
+        despacho,
+      );
+      // Excluir uma etapa que não é a atual não muda a atual.
+      expect(
+        comEtapaExcluida(c, analise, [despacho]).etapaAtual,
+        despacho.tipo,
+      );
+      final volta = comEtapaExcluida(c, despacho, [analise]);
+      expect(volta.etapaAtual, TipoEtapa.analise);
+      expect(volta.etapaAtualData, DateTime(2026, 9, 10));
+      final vazio = comEtapaExcluida(volta, analise, const []);
+      expect(vazio.etapaAtual, isNull);
+      expect(vazio.etapaAtualData, isNull);
+    });
+
     test('a cópia da etapa atual não entra no histórico', () {
       final antes = novoConvenio();
       final depois = comEtapaRegistrada(

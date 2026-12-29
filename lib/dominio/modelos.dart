@@ -474,6 +474,7 @@ class Convenio {
     String? numeroInstituicaoPublica,
     TipoEtapa? etapaAtual,
     DateTime? etapaAtualData,
+    bool limparEtapaAtual = false,
     List<String>? avisosImportacao,
     List<String>? avisosResolvidos,
   }) => Convenio(
@@ -503,8 +504,10 @@ class Convenio {
         processoInstituicaoPublica ?? this.processoInstituicaoPublica,
     numeroInstituicaoPublica:
         numeroInstituicaoPublica ?? this.numeroInstituicaoPublica,
-    etapaAtual: etapaAtual ?? this.etapaAtual,
-    etapaAtualData: etapaAtualData ?? this.etapaAtualData,
+    etapaAtual: limparEtapaAtual ? null : etapaAtual ?? this.etapaAtual,
+    etapaAtualData: limparEtapaAtual
+        ? null
+        : etapaAtualData ?? this.etapaAtualData,
     avisosImportacao: avisosImportacao ?? this.avisosImportacao,
     avisosResolvidos: avisosResolvidos ?? this.avisosResolvidos,
   );
@@ -641,14 +644,22 @@ class Convenio {
 }
 
 class Etapa {
-  const Etapa({required this.tipo, required this.data, this.observacao = ''});
+  const Etapa({
+    required this.tipo,
+    required this.data,
+    this.observacao = '',
+    this.id,
+  });
 
-  factory Etapa.fromMap(Map<String, dynamic> m) => Etapa(
+  factory Etapa.fromMap(Map<String, dynamic> m, {String? id}) => Etapa(
+    id: id,
     tipo: TipoEtapa.de(m['etapa'] as String?),
     data: lerData(m['data']) ?? DateTime.now(),
     observacao: m['observacao'] as String? ?? '',
   );
 
+  /// Nulo enquanto a etapa não foi gravada.
+  final String? id;
   final TipoEtapa tipo;
   final DateTime data;
   final String observacao;
@@ -702,6 +713,25 @@ Convenio comEtapaRegistrada(Convenio c, Etapa nova) {
   final atual = c.etapaAtualData;
   if (atual != null && nova.data.isBefore(atual)) return c;
   return c.copyWith(etapaAtual: nova.tipo, etapaAtualData: soData(nova.data));
+}
+
+/// PD15: atualiza a cópia da etapa atual quando [excluida] era a atual: volta
+/// à mais recente das [restantes], ou fica sem etapa se não sobrou nenhuma.
+Convenio comEtapaExcluida(
+  Convenio c,
+  Etapa excluida,
+  Iterable<Etapa> restantes,
+) {
+  final data = c.etapaAtualData;
+  final eraAtual =
+      c.etapaAtual == excluida.tipo &&
+      data != null &&
+      soData(data) == soData(excluida.data);
+  if (!eraAtual) return c;
+  final etapa = etapaMaisRecente(restantes);
+  return etapa == null
+      ? c.copyWith(limparEtapaAtual: true)
+      : c.copyWith(etapaAtual: etapa.tipo, etapaAtualData: soData(etapa.data));
 }
 
 /// A etapa em que o processo está: a de data mais recente; na mesma data, a

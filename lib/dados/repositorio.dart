@@ -28,6 +28,10 @@ abstract class Repositorio {
 
   Future<void> adicionarEtapa(String convenioId, Etapa etapa);
 
+  /// PD15: apaga uma etapa registrada por engano e registra a exclusão no
+  /// histórico (RF08).
+  Future<void> excluirEtapa(String convenioId, Etapa etapa);
+
   /// PD12: marca como resolvidos os avisos da importação e registra no
   /// histórico (RF08).
   Future<void> resolverAvisos(String convenioId);

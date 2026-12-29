@@ -501,6 +501,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(copiado, '23069.158627/2026-15');
     expect(find.text('Número do processo SEI copiado.'), findsOneWidget);
+
+    // PD16: a razão social, sem o nome fantasia.
+    await tester.tap(find.byTooltip('Copiar razão social'));
+    await tester.pumpAndSettle();
+    expect(copiado, 'Empresa Fictícia Ltda');
+    expect(find.text('Razão social copiada.'), findsOneWidget);
+  });
+
+  testWidgets('PD15: exclui etapa com confirmação e registra no histórico', (
+    tester,
+  ) async {
+    final repo = RepositorioEmMemoria(
+      concedentes: [empresa],
+      convenios: [convenio('x', 'PR-001/2026', DateTime(2026), DateTime(2030))],
+    );
+    await repo.adicionarEtapa(
+      'x',
+      Etapa(tipo: TipoEtapa.despachoChefia, data: DateTime(2026, 9, 28)),
+    );
+    await repo.adicionarEtapa(
+      'x',
+      Etapa(tipo: TipoEtapa.despachoProReitora, data: DateTime(2026, 9, 29)),
+    );
+    await abrir(
+      tester,
+      ConvenioDetalhe(repo: repo, id: 'x', agora: () => hoje),
+    );
+    final lixeira = find.byTooltip('Excluir etapa');
+    expect(lixeira, findsNWidgets(2));
+
+    await tester.ensureVisible(lixeira.last);
+    await tester.tap(lixeira.last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('de 29/09/2026, sai do'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(lixeira, findsNWidgets(2));
+
+    await tester.tap(lixeira.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Excluir'));
+    await tester.pumpAndSettle();
+    expect(lixeira, findsOneWidget);
+    final c = await repo.convenio('x').first;
+    expect(c!.etapaAtual, TipoEtapa.despachoChefia);
+    expect(c.etapaAtualData, DateTime(2026, 9, 28));
+    final texto = find.textContaining(
+      'excluiu a etapa Despacho assinado pela Pró-reitora',
+    );
+    await tester.scrollUntilVisible(texto, 200);
+    expect(texto, findsOneWidget);
   });
 
   testWidgets('histórico mostra a importação das planilhas (RF07, D28)', (
