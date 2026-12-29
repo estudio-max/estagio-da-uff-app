@@ -99,18 +99,18 @@ class FiltroConvenios {
 
   FiltroConvenios comTipos(Set<TipoConcedente> v) => _copia(tipos: v);
 
-  /// Liga ou desliga um tipo, sem mexer nos outros.
-  FiltroConvenios alternarTipo(TipoConcedente t) =>
-      comTipos(tipos.contains(t) ? ({...tipos}..remove(t)) : {...tipos, t});
-
   FiltroConvenios soComAvisos(bool v) => _copia(comAvisos: v);
 
-  FiltroConvenios comVigencia(Vigencia? v) => comPrazo(v, venceEm);
+  /// Só os vigentes vencem: outra situação tira o prazo, para trocar de "até
+  /// 30 dias" para "Vencido" num toque.
+  FiltroConvenios comVigencia(Vigencia? v) =>
+      _comPrazo(v, v == null || v == Vigencia.vigente ? venceEm : null);
 
-  FiltroConvenios comVenceEm(FaixaDias? v) => comPrazo(vigencia, v);
+  /// E o prazo tira a situação que não combina com ele.
+  FiltroConvenios comVenceEm(FaixaDias? v) =>
+      _comPrazo(v == null || vigencia == Vigencia.vigente ? vigencia : null, v);
 
-  /// Troca a situação e o prazo de uma vez (os quadros do resumo).
-  FiltroConvenios comPrazo(Vigencia? vigencia, FaixaDias? venceEm) =>
+  FiltroConvenios _comPrazo(Vigencia? vigencia, FaixaDias? venceEm) =>
       FiltroConvenios(
         busca: busca,
         vigencia: vigencia,
@@ -161,28 +161,21 @@ class FiltroConvenios {
   }
 
   ContagemFiltros contar(Iterable<ItemConvenio> itens, DateTime hoje) {
-    final semVigencia = comVigencia(null);
-    final semVenceEm = comVenceEm(null);
-    final semPrazo = comPrazo(null, null);
+    final semPrazo = _comPrazo(null, null);
     final semTipos = comTipos(const {});
     final semAvisos = soComAvisos(false);
     final c = ContagemFiltros._();
     for (final i in itens) {
-      if (semVigencia.aceita(i, hoje)) {
-        c.todasVigencias++;
-        c.vigencias[i.vigencia] = c.vigencias[i.vigencia]! + 1;
-      }
-      if (semVenceEm.aceita(i, hoje)) {
+      if (semPrazo.aceita(i, hoje)) {
+        final noPrazo = venceEm?.contem(i.convenio, hoje) ?? true;
+        if (noPrazo) c.todasVigencias++;
+        if (noPrazo || i.vigencia != Vigencia.vigente) {
+          c.vigencias[i.vigencia] = c.vigencias[i.vigencia]! + 1;
+        }
         for (final dias in faixasVencimento) {
           if (i.convenio.venceEm(hoje, dias)) {
             c.venceEm[dias] = c.venceEm[dias]! + 1;
           }
-        }
-      }
-      if (semPrazo.aceita(i, hoje)) {
-        c.resumo[i.vigencia] = c.resumo[i.vigencia]! + 1;
-        if (i.convenio.venceEm(hoje, faixasVencimento.first)) {
-          c.resumoVencendo++;
         }
       }
       if (semTipos.aceita(i, hoje)) {
@@ -213,8 +206,4 @@ class ContagemFiltros {
   /// Se algum convênio tem aviso, mesmo fora dos filtros: o botão continua à
   /// vista enquanto houver o que revisar.
   bool haAvisos = false;
-
-  /// Os quadros do alto trocam situação e prazo juntos: ignoram os dois.
-  final resumo = {for (final v in Vigencia.values) v: 0};
-  int resumoVencendo = 0;
 }

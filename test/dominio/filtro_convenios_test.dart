@@ -101,16 +101,18 @@ void main() {
     }
   });
 
-  test('alternar um tipo não mexe nos outros filtros', () {
-    const f = FiltroConvenios(
-      busca: 'x',
-      venceEm: FaixaDias.ate(30),
-      tipos: {publica},
-    );
-    final dois = f.alternarTipo(privada);
-    expect(dois.tipos, {publica, privada});
-    expect(dois.alternarTipo(publica).tipos, {privada});
-    expect((dois.busca, dois.venceEm), ('x', const FaixaDias.ate(30)));
+  test('situação e prazo que não combinam se substituem', () {
+    const prazo = FiltroConvenios(venceEm: FaixaDias.ate(30), tipos: {publica});
+    final vencidos = prazo.comVigencia(Vigencia.vencido);
+    expect(vencidos.venceEm, isNull);
+    expect(vencidos.tipos, {publica});
+    expect(numeros(vencidos), ['PU-V3', 'PU-V40']);
+    expect(vencidos.comVenceEm(const FaixaDias.ate(30)).vigencia, isNull);
+    // Vigente combina com o prazo; tirar um não mexe no outro.
+    final vigentes = prazo.comVigencia(Vigencia.vigente);
+    expect(vigentes.venceEm, prazo.venceEm);
+    expect(vigentes.comVenceEm(null).vigencia, Vigencia.vigente);
+    expect(vencidos.comVenceEm(null).vigencia, Vigencia.vencido);
   });
 
   test('cada número é o total que a opção traz, com os outros filtros', () {
@@ -129,13 +131,8 @@ void main() {
       expect(n.todasVigencias, total(f.comVigencia(null)));
       expect(n.todosTipos, total(f.comTipos(const {})));
       expect(n.comAvisos, total(f.soComAvisos(true)));
-      expect(
-        n.resumoVencendo,
-        total(f.comPrazo(null, const FaixaDias.ate(30))),
-      );
       for (final v in Vigencia.values) {
         expect(n.vigencias[v], total(f.comVigencia(v)));
-        expect(n.resumo[v], total(f.comPrazo(v, null)));
       }
       for (final d in faixasVencimento) {
         expect(n.venceEm[d], total(f.comVenceEm(FaixaDias.ate(d))));
