@@ -134,9 +134,36 @@ class RepositorioEmMemoria implements Repositorio {
 
   @override
   Future<void> adicionarEtapa(String convenioId, Etapa etapa) async {
-    (_etapas[convenioId] ??= []).add(etapa);
+    (_etapas[convenioId] ??= []).add(
+      Etapa(
+        id: 'e${++_seq}',
+        tipo: etapa.tipo,
+        data: etapa.data,
+        observacao: etapa.observacao,
+      ),
+    );
     final i = _convenios.indexWhere((c) => c.id == convenioId);
     if (i >= 0) _convenios[i] = comEtapaRegistrada(_convenios[i], etapa);
+    _mudou.add(null);
+  }
+
+  @override
+  Future<void> excluirEtapa(String convenioId, Etapa etapa) async {
+    final i = _convenios.indexWhere((c) => c.id == convenioId);
+    final ordem = etapasEmOrdem(_convenios[i], _etapas[convenioId] ?? const []);
+    if (ordem.lastOrNull?.id != etapa.id) throw erroNaoEUltimaEtapa;
+    final restantes = ordem.sublist(0, ordem.length - 1);
+    _etapas[convenioId] = restantes;
+    _convenios[i] = comEtapaExcluida(_convenios[i], restantes);
+    (_historico[convenioId] ??= []).insert(
+      0,
+      RegistroHistorico(
+        por: 'divisao@exemplo.test',
+        em: DateTime.now(),
+        acao: 'etapa_excluida',
+        campos: [etapa.tipo.valor],
+      ),
+    );
     _mudou.add(null);
   }
 

@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:estagios_uff/auth/login_page.dart';
+import 'package:estagios_uff/dados/repositorio.dart';
 import 'package:estagios_uff/dominio/modelos.dart';
 import 'package:estagios_uff/telas/comum.dart';
 import 'package:estagios_uff/telas/concedentes.dart';
 import 'package:estagios_uff/telas/convenio_detalhe.dart';
 import 'package:estagios_uff/telas/convenios.dart';
 import 'package:estagios_uff/telas/convenio_form.dart';
+import 'package:estagios_uff/telas/tema.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -501,6 +503,86 @@ void main() {
     await tester.pumpAndSettle();
     expect(copiado, '23069.158627/2026-15');
     expect(find.text('Número do processo SEI copiado.'), findsOneWidget);
+
+    // PD16: a razão social, sem o nome fantasia.
+    await tester.tap(find.byTooltip('Copiar razão social'));
+    await tester.pumpAndSettle();
+    expect(copiado, 'Empresa Fictícia Ltda');
+    expect(find.text('Razão social copiada.'), findsOneWidget);
+  });
+
+  testWidgets('PD15: exclui etapa com confirmação e registra no histórico', (
+    tester,
+  ) async {
+    final repo = RepositorioEmMemoria(
+      concedentes: [empresa],
+      convenios: [convenio('x', 'PR-001/2026', DateTime(2026), DateTime(2030))],
+    );
+    await repo.adicionarEtapa(
+      'x',
+      Etapa(tipo: TipoEtapa.despachoChefia, data: DateTime(2026, 9, 28)),
+    );
+    await repo.adicionarEtapa(
+      'x',
+      Etapa(tipo: TipoEtapa.despachoProReitora, data: DateTime(2026, 9, 29)),
+    );
+    await abrir(
+      tester,
+      ConvenioDetalhe(repo: repo, id: 'x', agora: () => hoje),
+    );
+    final lixeira = find.byTooltip('Excluir etapa');
+    // Só a última etapa tem a lixeira, em vermelho.
+    expect(lixeira, findsOneWidget);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.delete_outline)).color,
+      Cores.perigo,
+    );
+
+    await tester.ensureVisible(lixeira);
+    await tester.tap(lixeira);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('de 29/09/2026, sai do'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Despacho assinado pela Pró-reitora'), findsOneWidget);
+
+    await tester.tap(lixeira);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Excluir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Despacho assinado pela Pró-reitora'), findsNothing);
+    // A lixeira passa para a etapa anterior, que agora é a última.
+    expect(lixeira, findsOneWidget);
+    final c = await repo.convenio('x').first;
+    expect(c!.etapaAtual, TipoEtapa.despachoChefia);
+    expect(c.etapaAtualData, DateTime(2026, 9, 28));
+    final texto = find.textContaining(
+      'excluiu a etapa Despacho assinado pela Pró-reitora',
+    );
+    await tester.scrollUntilVisible(texto, 200);
+    expect(texto, findsOneWidget);
+  });
+
+  test('PD15: excluir etapa que não é a última é recusado', () async {
+    final repo = RepositorioEmMemoria(
+      concedentes: [empresa],
+      convenios: [convenio('x', 'PR-001/2026', DateTime(2026), DateTime(2030))],
+    );
+    for (final (tipo, dia) in [
+      (TipoEtapa.analise, 1),
+      (TipoEtapa.termoPreparado, 2),
+    ]) {
+      await repo.adicionarEtapa(
+        'x',
+        Etapa(tipo: tipo, data: DateTime(2026, 9, dia)),
+      );
+    }
+    final etapas = await repo.etapas('x').first;
+    await expectLater(
+      repo.excluirEtapa('x', etapas.first),
+      throwsA(isA<ErroNegocio>()),
+    );
+    expect(await repo.etapas('x').first, hasLength(2));
   });
 
   testWidgets('histórico mostra a importação das planilhas (RF07, D28)', (

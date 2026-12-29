@@ -16,6 +16,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 
 let env;
@@ -198,14 +199,27 @@ test('PD05/D33: as etapas dos dois percursos são aceitas; as antigas não são 
   }
 });
 
-test('divisão registra etapa; etapa inválida é barrada; ninguém apaga', async () => {
+test('divisão registra etapa; etapa inválida é barrada', async () => {
   await semar(null, 'convenios/x', convenio);
   const etapas = collection(divisao(), 'convenios/x/etapas');
   await assertSucceeds(addDoc(etapas, { etapa: 'analise', data: '2026-09-01', observacao: '' }));
   await assertFails(addDoc(etapas, { etapa: 'inventada', data: '2026-09-01' }));
-  await semar(null, 'convenios/x/etapas/e1', { etapa: 'analise', data: '2026-09-01' });
-  await assertFails(deleteDoc(doc(divisao(), 'convenios/x/etapas/e1')));
   await assertFails(addDoc(collection(semPapel(), 'convenios/x/etapas'), { etapa: 'analise', data: '2026-09-01' }));
+});
+
+test('PD15: só a divisão exclui etapa, com a etapa atual e o histórico no mesmo lote', async () => {
+  await semar(null, 'convenios/x', { ...convenio, etapa_atual: 'analise', etapa_atual_data: '2026-09-01' });
+  await semar(null, 'convenios/x/etapas/e1', { etapa: 'analise', data: '2026-09-01' });
+  await assertFails(deleteDoc(doc(anonimo(), 'convenios/x/etapas/e1')));
+  await assertFails(deleteDoc(doc(semPapel(), 'convenios/x/etapas/e1')));
+  const db = divisao();
+  const lote = writeBatch(db);
+  lote.delete(doc(db, 'convenios/x/etapas/e1'));
+  lote.update(doc(db, 'convenios/x'), { etapa_atual: null, etapa_atual_data: null });
+  lote.set(doc(collection(db, 'convenios/x/historico')), {
+    por: 'd1', em: serverTimestamp(), acao: 'etapa_excluida', campos: ['analise'],
+  });
+  await assertSucceeds(lote.commit());
 });
 
 test('PD06: a divisão lê as etapas de todos os convênios e preenche a etapa atual', async () => {

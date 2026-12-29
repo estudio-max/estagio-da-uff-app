@@ -38,7 +38,7 @@ class FirestoreRepositorio implements Repositorio {
       .collection('etapas')
       .orderBy('data')
       .snapshots()
-      .map((s) => [for (final d in s.docs) Etapa.fromMap(d.data())]);
+      .map((s) => [for (final d in s.docs) Etapa.fromMap(d.data(), id: d.id)]);
 
   @override
   Stream<List<RegistroHistorico>> historico(String convenioId) => _convenios
@@ -192,6 +192,36 @@ class FirestoreRepositorio implements Repositorio {
             'por_nome': _auth.currentUser!.email,
             'em': FieldValue.serverTimestamp(),
             'acao': 'etapa',
+            'campos': [etapa.tipo.valor],
+          }))
+        .commit();
+  }
+
+  @override
+  Future<void> excluirEtapa(String convenioId, Etapa etapa) async {
+    final ref = _convenios.doc(convenioId);
+    final doc = await ref.get();
+    final atual = Convenio.fromMap(ref.id, doc.data() ?? const {});
+    final snap = await ref.collection('etapas').get();
+    final etapas = etapasEmOrdem(atual, [
+      for (final d in snap.docs) Etapa.fromMap(d.data(), id: d.id),
+    ]);
+    // Outra pessoa pode ter registrado ou excluído uma etapa nesse meio-tempo.
+    if (etapas.lastOrNull?.id != etapa.id) throw erroNaoEUltimaEtapa;
+    final novo = comEtapaExcluida(atual, etapas.take(etapas.length - 1));
+    await (_db.batch()
+          ..delete(ref.collection('etapas').doc(etapa.id))
+          ..update(ref, {
+            'etapa_atual': novo.etapaAtual?.valor,
+            'etapa_atual_data': novo.etapaAtualData == null
+                ? null
+                : dataIso(novo.etapaAtualData!),
+          })
+          ..set(ref.collection('historico').doc(), {
+            'por': _auth.currentUser!.uid,
+            'por_nome': _auth.currentUser!.email,
+            'em': FieldValue.serverTimestamp(),
+            'acao': 'etapa_excluida',
             'campos': [etapa.tipo.valor],
           }))
         .commit();

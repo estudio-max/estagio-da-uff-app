@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Fase 1a. RN04: só o papel `divisao` (custom claim) lê e escreve; ninguém exclui
-// (convênio errado vira "cancelado"). A página pública (1c) não lê o Firestore
+// convênio nem concedente (convênio errado vira "cancelado"); só etapa (PD15). A página pública (1c) não lê o Firestore
 // direto: ela é servida por Function, que nunca devolve o CPF (RN08).
 // Dígito verificador do documento e vigência máxima de 5 anos (RN03, RN07) são
 // validados no app e no domínio; aqui ficam só as invariantes estruturais.
@@ -87,7 +87,9 @@ service cloud.firestore {
                'despacho_assinado_chefia', 'despacho_assinado_pro_reitora', 'enviado_cepex',
                'extrato_elaborado', 'extrato_assinado_chefia', 'extrato_enviado_bs']
           && request.resource.data.data is string;
-        allow delete: if false;
+        // PD15: a Divisão apaga etapa registrada por engano; o app grava a
+        // exclusão no histórico, no mesmo lote.
+        allow delete: if divisao();
       }
 
       // RF08: só se acrescenta; nunca se edita nem se apaga. Quem e quando vêm do servidor.

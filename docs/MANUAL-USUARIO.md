@@ -61,7 +61,7 @@ Em cada convênio, a barra mostra quanto da vigência já passou. Quando faltam 
 
 ## 4. Ver os detalhes de um convênio
 
-Toque no convênio na lista. Você verá:
+Toque no convênio na lista. No alto, os ícones de copiar ao lado da **razão social** e do **processo SEI** copiam o texto para você colar em outra consulta. Você verá:
 
 - a **vigência** numa linha do tempo, com o início, hoje e o fim, e quanto falta;
 - os **dados** (situação, tipo de minuta, origem, objeto, observações);
@@ -141,7 +141,9 @@ Cada vez que o processo avança, registre a etapa:
 4. Se quiser, escreva uma **observação.**
 5. Toque em **Registrar.**
 
-A etapa aparece na lista do andamento, no histórico e, como **etapa atual**, na lista de convênios. Não é possível apagar uma etapa registrada.
+A etapa aparece na lista do andamento, no histórico e, como **etapa atual**, na lista de convênios.
+
+Se você registrou uma etapa por engano, toque na **lixeira vermelha** ao lado da data dela (**Excluir etapa**) e confirme. Só a **última** etapa pode ser excluída: para apagar uma anterior, exclua antes as que vêm depois dela. A etapa sai do andamento, a etapa atual volta para a anterior, e a exclusão fica no histórico.
 
 ## 9. Ler o histórico
 
@@ -150,6 +152,7 @@ No fim da tela de um convênio, o **Histórico de alterações** mostra frases c
 - *"fulano@uff.br criou o convênio"*
 - *"fulano@uff.br alterou: fim da vigência, situação"*
 - *"fulano@uff.br registrou a etapa Análise da documentação"*
+- *"fulano@uff.br excluiu a etapa Análise da documentação"*
 
 com o dia e a hora. O histórico **não pode ser editado nem apagado**, para garantir a transparência. Ele mostra **quem** alterou, **quando** e **quais campos**; não mostra o valor que havia antes.
 

@@ -29,6 +29,9 @@ abstract final class Cores {
   static const alerta = Color(0xFFC2410C);
   static const alertaTexto = Color(0xFF8A2E08);
   static const alertaFundo = Color(0xFFFFF4EC);
+
+  /// Ações que apagam dados.
+  static const perigo = Color(0xFFB42318);
 }
 
 const fonteTitulos = 'Exo 2';
