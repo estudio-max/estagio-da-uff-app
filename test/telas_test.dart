@@ -128,7 +128,7 @@ void main() {
       final todos = find.widgetWithText(ChoiceChip, 'Todos');
       await tester.ensureVisible(todos);
       await tester.tap(todos);
-      await tester.enterText(find.byType(TextField), 'PR-003');
+      await tester.enterText(find.byType(TextField).first, 'PR-003');
       await tester.pumpAndSettle();
       expect(find.textContaining('PR-003/2027'), findsOneWidget);
       expect(find.textContaining('PR-001'), findsNothing);
@@ -181,7 +181,7 @@ void main() {
       await rolarAte(tester, find.text('Página 2 de 3'));
       expect(find.text('← Anterior'), findsOneWidget);
 
-      final busca = find.byType(TextField);
+      final busca = find.byType(TextField).first;
       await tester.scrollUntilVisible(
         find.text('Exportar planilha'),
         -400,
@@ -286,7 +286,7 @@ void main() {
       // Sem nome fantasia, só a razão social.
       expect(find.text('Outra Fictícia S.A.'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), 'ltda');
+      await tester.enterText(find.byType(TextField).first, 'ltda');
       await tester.pumpAndSettle();
       expect(find.textContaining('PR-001/2026'), findsOneWidget);
       expect(find.textContaining('PR-002/2026'), findsNothing);
@@ -690,6 +690,131 @@ void main() {
     expect(find.text('Enviado em 06/10/2026'), findsOneWidget);
   });
 
+  group('PD17: filtro por tipo de instituição', () {
+    Convenio da(Concedente k, String numero, int fimEmDias) => convenio(
+      numero,
+      numero,
+      DateTime(2022),
+      hoje.add(Duration(days: fimEmDias)),
+    ).copyWith(concedenteId: k.id, concedenteNome: k.razaoSocial);
+
+    testWidgets('combina com vencidos e com os que vencem em 30 dias; os '
+        'quadros e a planilha acompanham', (tester) async {
+      List<int>? exportado;
+      await abrir(
+        tester,
+        Scaffold(
+          body: ConveniosPage(
+            repo: RepositorioEmMemoria(
+              concedentes: [empresa, prefeitura],
+              convenios: [
+                da(empresa, 'PR-PERTO', 10),
+                da(prefeitura, 'PU-PERTO', 20),
+                da(empresa, 'PR-VENCIDO', -5),
+                da(prefeitura, 'PU-VENCIDO', -10),
+                da(prefeitura, 'PU-LONGE', 700),
+              ],
+            ),
+            agora: () => hoje,
+            salvarArquivo: (_, b) async => exportado = b,
+          ),
+        ),
+      );
+      expect(find.text('Limpar filtros'), findsNothing);
+
+      await tester.tap(find.text('Vencem em 30 dias'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip, 'Instituição Pública'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('PU-PERTO'), findsOneWidget);
+      expect(find.textContaining('PR-PERTO'), findsNothing);
+      expect(find.text('Mostrando 1 de 5'), findsOneWidget);
+
+      // Trocar de quadro mantém o tipo.
+      await tester.tap(find.text('Vencidos'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('PU-VENCIDO'), findsOneWidget);
+      expect(find.textContaining('PR-VENCIDO'), findsNothing);
+      await tester.tap(find.text('Exportar planilha'));
+      await tester.pumpAndSettle();
+      final csv = utf8.decode(exportado!, allowMalformed: true);
+      expect(csv, contains('PU-VENCIDO'));
+      expect(csv, isNot(contains('PR-VENCIDO')));
+
+      // Mais de um tipo ao mesmo tempo.
+      await tester.tap(find.widgetWithText(FilterChip, 'Instituição Privada'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mostrando 2 de 5'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'nada disso');
+      await tester.pumpAndSettle();
+      expect(find.text('Nenhum convênio.'), findsOneWidget);
+      await tester.tap(find.text('Limpar filtros'));
+      await tester.pumpAndSettle();
+      expect(find.text('nada disso'), findsNothing);
+      expect(find.text('Limpar filtros'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('5 convênios'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+    });
+  });
+
+  testWidgets('PD17: a faixa de dias digitada filtra, e os atalhos preenchem '
+      'os campos', (tester) async {
+    await abrir(
+      tester,
+      Scaffold(
+        body: ConveniosPage(
+          repo: RepositorioEmMemoria(
+            concedentes: [empresa],
+            convenios: [
+              for (final d in [10, 45, 60, 200])
+                convenio(
+                  'v$d',
+                  'PR-D$d',
+                  DateTime(2022),
+                  hoje.add(Duration(days: d)),
+                ),
+            ],
+          ),
+          agora: () => hoje,
+        ),
+      ),
+    );
+    final de = find.byKey(const ValueKey('vence-em-de'));
+    final ate = find.byKey(const ValueKey('vence-em-até'));
+    String texto(Finder f) => tester.widget<TextField>(f).controller!.text;
+
+    await tester.enterText(de, '45');
+    await tester.enterText(ate, '60');
+    await tester.pumpAndSettle();
+    expect(find.text('Mostrando 2 de 4'), findsOneWidget);
+    expect(find.textContaining('PR-D45'), findsOneWidget);
+    expect(find.textContaining('PR-D60'), findsOneWidget);
+
+    // Só o primeiro campo: daí em diante.
+    await tester.enterText(ate, '');
+    await tester.pumpAndSettle();
+    expect(find.text('Mostrando 3 de 4'), findsOneWidget);
+
+    await tester.enterText(ate, '30');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('precisa ser menor ou igual'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'até 90 dias'));
+    await tester.pumpAndSettle();
+    expect((texto(de), texto(ate)), ('', '90'));
+    expect(find.text('Mostrando 3 de 4'), findsOneWidget);
+    expect(find.textContaining('precisa ser menor ou igual'), findsNothing);
+
+    await tester.tap(find.text('Limpar filtros'));
+    await tester.pumpAndSettle();
+    expect((texto(de), texto(ate)), ('', ''));
+    expect(find.text('4 convênios'), findsOneWidget);
+  });
+
   group('PD12: avisos da importação', () {
     const aviso = 'data ilegível: 10/21/2025; ficou sem datas';
     RepositorioEmMemoria repoComAviso() => RepositorioEmMemoria(
@@ -718,6 +843,12 @@ void main() {
       expect(find.textContaining('PR-001/2026'), findsOneWidget);
       final filtro = find.widgetWithText(FilterChip, 'Com aviso da importação');
       expect(find.text(' · 1'), findsWidgets);
+      // Continua à vista quando os outros filtros não trazem nenhum aviso.
+      await tester.tap(find.text('Vencidos'));
+      await tester.pumpAndSettle();
+      expect(filtro, findsOneWidget);
+      await tester.tap(find.text('Limpar filtros'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(filtro);
       await tester.tap(filtro);
       await tester.pumpAndSettle();
@@ -1196,7 +1327,7 @@ void main() {
           ),
         ),
       );
-      await tester.enterText(find.byType(TextField), 'prefeitura');
+      await tester.enterText(find.byType(TextField).first, 'prefeitura');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Exportar planilha'));
       await tester.pumpAndSettle();

@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/repositorio.dart';
 import '../dominio/exportacao.dart';
+import '../dominio/filtro_convenios.dart';
 import '../dominio/modelos.dart';
 import 'comum.dart';
 import 'convenio_detalhe.dart';
@@ -28,13 +30,14 @@ class ConveniosPage extends StatefulWidget {
   State<ConveniosPage> createState() => _ConveniosPageState();
 }
 
-class _ConveniosPageState extends State<ConveniosPage> {
-  String _busca = '';
-  Vigencia? _filtro;
-  int? _venceEm;
+/// O prazo do quadro "Vencem em 30 dias".
+final _prazoCurto = FaixaDias.ate(faixasVencimento.first);
 
-  /// PD12: só os convênios com aviso da importação ainda não resolvido.
-  bool _comAvisos = false;
+class _ConveniosPageState extends State<ConveniosPage> {
+  var _filtro = const FiltroConvenios();
+  final _busca = TextEditingController();
+  final _de = TextEditingController();
+  final _ate = TextEditingController();
   int _pagina = 1;
   final _rolagem = ScrollController();
   // Guardados para não reabrir os streams a cada busca ou filtro.
@@ -52,15 +55,41 @@ class _ConveniosPageState extends State<ConveniosPage> {
 
   @override
   void dispose() {
+    _busca.dispose();
+    _de.dispose();
+    _ate.dispose();
     _rolagem.dispose();
     super.dispose();
   }
 
   /// Muda busca ou filtro e volta à primeira página.
-  void _filtrar(VoidCallback mudar) => setState(() {
-    mudar();
-    _pagina = 1;
-  });
+  void _filtrar(FiltroConvenios filtro) {
+    setState(() {
+      _filtro = filtro;
+      _pagina = 1;
+    });
+    // Atalho ou quadro mudou a faixa: os campos acompanham. Quando ela veio
+    // dos próprios campos, o texto já bate e o cursor não se mexe.
+    final faixa = filtro.venceEm;
+    final min = faixa?.min ?? 0;
+    if ((int.tryParse(_de.text) ?? 0) != min) {
+      _de.text = min == 0 ? '' : '$min';
+    }
+    if (int.tryParse(_ate.text) != faixa?.max) {
+      _ate.text = '${faixa?.max ?? ''}';
+    }
+  }
+
+  void _filtrarFaixa() => _filtrar(
+    _filtro.comVenceEm(
+      FaixaDias.de(int.tryParse(_de.text), int.tryParse(_ate.text)),
+    ),
+  );
+
+  void _limparFiltros() {
+    _busca.clear();
+    _filtrar(const FiltroConvenios());
+  }
 
   void _irPara(int pagina) {
     setState(() => _pagina = pagina);
@@ -141,40 +170,13 @@ class _ConveniosPageState extends State<ConveniosPage> {
                   c.id: nomesDaConcedente(c, concedentes[c.concedenteId]),
               };
               final hoje = widget.agora();
-              final contagem = <Vigencia, int>{
-                for (final v in Vigencia.values) v: 0,
-              };
-              for (final c in todos) {
-                contagem.update(c.vigencia(hoje), (n) => n + 1);
-              }
-              final vencendo = todos
-                  .where((c) => c.venceEm(hoje, faixasVencimento.first))
-                  .length;
-              final comAvisos = todos
-                  .where((c) => c.avisosImportacao.isNotEmpty)
-                  .length;
-              final termo = _busca.trim().toLowerCase();
-              final lista =
-                  todos.where((c) {
-                    if (_filtro != null && c.vigencia(hoje) != _filtro) {
-                      return false;
-                    }
-                    if (_venceEm != null && !c.venceEm(hoje, _venceEm!)) {
-                      return false;
-                    }
-                    if (_comAvisos && c.avisosImportacao.isEmpty) return false;
-                    final n = nomes[c.id]!;
-                    return termo.isEmpty ||
-                        n.razaoSocial.toLowerCase().contains(termo) ||
-                        n.fantasia.toLowerCase().contains(termo) ||
-                        c.concedenteNome.toLowerCase().contains(termo) ||
-                        c.numero.toLowerCase().contains(termo) ||
-                        c.processoSei.toLowerCase().contains(termo);
-                  }).toList()..sort(
-                    (a, b) => (b.inicioVigencia ?? DateTime(1900)).compareTo(
-                      a.inicioVigencia ?? DateTime(1900),
-                    ),
-                  );
+              final itens = [
+                for (final c in todos)
+                  ItemConvenio(c, concedentes[c.concedenteId], hoje),
+              ];
+              final contagem = _filtro.contar(itens, hoje);
+              final vencendo = contagem.resumoVencendo;
+              final lista = _filtro.aplicar(itens, hoje);
 
               final pagina = paginar(lista, _pagina);
 
@@ -225,15 +227,14 @@ class _ConveniosPageState extends State<ConveniosPage> {
                           children: [
                             resumo(
                               'Vigentes',
-                              contagem[Vigencia.vigente]!,
+                              contagem.resumo[Vigencia.vigente]!,
                               corVigencia(Vigencia.vigente),
                               selecionado:
-                                  _filtro == Vigencia.vigente &&
-                                  _venceEm == null,
-                              aoTocar: () => _filtrar(() {
-                                _filtro = Vigencia.vigente;
-                                _venceEm = null;
-                              }),
+                                  _filtro.vigencia == Vigencia.vigente &&
+                                  _filtro.venceEm == null,
+                              aoTocar: () => _filtrar(
+                                _filtro.comPrazo(Vigencia.vigente, null),
+                              ),
                             ),
                             resumo(
                               'Vencem em ${faixasVencimento.first} dias',
@@ -241,48 +242,44 @@ class _ConveniosPageState extends State<ConveniosPage> {
                               Cores.alertaTexto,
                               alerta: vencendo > 0,
                               selecionado:
-                                  _venceEm == faixasVencimento.first &&
-                                  _filtro == null,
-                              aoTocar: () => _filtrar(() {
-                                _filtro = null;
-                                _venceEm = faixasVencimento.first;
-                              }),
+                                  _filtro.venceEm == _prazoCurto &&
+                                  _filtro.vigencia == null,
+                              aoTocar: () =>
+                                  _filtrar(_filtro.comPrazo(null, _prazoCurto)),
                             ),
                             resumo(
                               'Em tramitação',
-                              contagem[Vigencia.emTramitacao]!,
+                              contagem.resumo[Vigencia.emTramitacao]!,
                               corVigencia(Vigencia.emTramitacao),
-                              selecionado: _filtro == Vigencia.emTramitacao,
-                              aoTocar: () => _filtrar(() {
-                                _filtro = Vigencia.emTramitacao;
-                                _venceEm = null;
-                              }),
+                              selecionado:
+                                  _filtro.vigencia == Vigencia.emTramitacao,
+                              aoTocar: () => _filtrar(
+                                _filtro.comPrazo(Vigencia.emTramitacao, null),
+                              ),
                             ),
                             resumo(
                               'Vencidos',
-                              contagem[Vigencia.vencido]!,
+                              contagem.resumo[Vigencia.vencido]!,
                               corVigencia(Vigencia.vencido),
-                              selecionado: _filtro == Vigencia.vencido,
-                              aoTocar: () => _filtrar(() {
-                                _filtro = Vigencia.vencido;
-                                _venceEm = null;
-                              }),
+                              selecionado: _filtro.vigencia == Vigencia.vencido,
+                              aoTocar: () => _filtrar(
+                                _filtro.comPrazo(Vigencia.vencido, null),
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 24),
                         _Filtros(
-                          total: todos.length,
-                          contagem: contagem,
                           filtro: _filtro,
-                          venceEm: _venceEm,
-                          comAvisos: comAvisos,
-                          soComAvisos: _comAvisos,
-                          aoBuscar: (v) => _filtrar(() => _busca = v),
-                          aoFiltrar: (v) => _filtrar(() => _filtro = v),
-                          aoVencer: (d) => _filtrar(() => _venceEm = d),
-                          aoFiltrarAvisos: (v) =>
-                              _filtrar(() => _comAvisos = v),
+                          contagem: contagem,
+                          resultado: lista.length,
+                          total: todos.length,
+                          busca: _busca,
+                          de: _de,
+                          ate: _ate,
+                          aoMudarFaixa: _filtrarFaixa,
+                          aoFiltrar: _filtrar,
+                          aoLimpar: _limparFiltros,
                         ),
                       ],
                     ),
@@ -471,30 +468,32 @@ class _CartaoResumo extends StatelessWidget {
 /// Busca e filtros, no topo do cartão da lista.
 class _Filtros extends StatelessWidget {
   const _Filtros({
-    required this.total,
-    required this.contagem,
     required this.filtro,
-    required this.venceEm,
-    required this.comAvisos,
-    required this.soComAvisos,
-    required this.aoBuscar,
+    required this.contagem,
+    required this.resultado,
+    required this.total,
+    required this.busca,
+    required this.de,
+    required this.ate,
+    required this.aoMudarFaixa,
     required this.aoFiltrar,
-    required this.aoVencer,
-    required this.aoFiltrarAvisos,
+    required this.aoLimpar,
   });
 
-  final int total;
-  final Map<Vigencia, int> contagem;
-  final Vigencia? filtro;
-  final int? venceEm;
-  final ValueChanged<String> aoBuscar;
-  final ValueChanged<Vigencia?> aoFiltrar;
-  final ValueChanged<int?> aoVencer;
+  final FiltroConvenios filtro;
+  final ContagemFiltros contagem;
 
-  /// PD12: quantos convênios têm aviso da importação, e se o filtro está ligado.
-  final int comAvisos;
-  final bool soComAvisos;
-  final ValueChanged<bool> aoFiltrarAvisos;
+  /// Quantos convênios o filtro trouxe, de quantos há.
+  final int resultado;
+  final int total;
+  final TextEditingController busca;
+
+  /// PD17: as pontas da faixa de dias de "Vence em".
+  final TextEditingController de;
+  final TextEditingController ate;
+  final VoidCallback aoMudarFaixa;
+  final ValueChanged<FiltroConvenios> aoFiltrar;
+  final VoidCallback aoLimpar;
 
   /// Do mais comum ao menos comum no dia a dia da Divisão.
   static const _ordemFiltros = [
@@ -513,9 +512,78 @@ class _Filtros extends StatelessWidget {
     color: selecionado ? Colors.white : Cores.texto,
   );
 
+  static const _estiloFaixa = TextStyle(fontSize: 14, color: Cores.texto);
+
   static Widget _rotulo(String texto, int n) => Row(
     mainAxisSize: MainAxisSize.min,
-    children: [Text(texto), Text(' · $n')],
+    children: [
+      Flexible(child: Text(texto, overflow: TextOverflow.ellipsis)),
+      Text(' · $n'),
+    ],
+  );
+
+  /// Um grupo de opções, com o nome ao lado (tela larga) ou em cima (celular).
+  static Widget _grupo(String nome, List<Widget> opcoes) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: nome,
+      child: LayoutBuilder(
+        builder: (context, r) {
+          final rotulo = ExcludeSemantics(
+            child: Text(
+              '$nome:',
+              style: const TextStyle(fontSize: 14, color: Cores.textoFraco),
+            ),
+          );
+          final linha = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: opcoes,
+          );
+          return r.maxWidth < 600
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [rotulo, const SizedBox(height: 6), linha],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: SizedBox(width: 80, child: rotulo),
+                    ),
+                    Expanded(child: linha),
+                  ],
+                );
+        },
+      ),
+    ),
+  );
+
+  Widget _dias(String nome, TextEditingController campo) => SizedBox(
+    width: 76,
+    child: Semantics(
+      label: 'Vence em, $nome, em dias',
+      child: TextField(
+        key: ValueKey('vence-em-$nome'),
+        controller: campo,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(4),
+        ],
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 14),
+        decoration: const InputDecoration(
+          isDense: true,
+          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        ),
+        onChanged: (_) => aoMudarFaixa(),
+      ),
+    ),
   );
 
   @override
@@ -530,72 +598,127 @@ class _Filtros extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
+          controller: busca,
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
             hintText: 'Buscar por concedente, número ou processo SEI',
           ),
-          onChanged: aoBuscar,
+          onChanged: (v) => aoFiltrar(filtro.comBusca(v)),
         ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ChoiceChip(
-              label: _rotulo('Todos', total),
-              selected: filtro == null,
-              showCheckmark: false,
-              labelStyle: _estiloChip(filtro == null),
-              onSelected: (_) => aoFiltrar(null),
-            ),
-            for (final v in _ordemFiltros)
-              ChoiceChip(
-                label: _rotulo(v.rotulo, contagem[v] ?? 0),
-                selected: filtro == v,
-                showCheckmark: false,
-                labelStyle: _estiloChip(filtro == v),
-                onSelected: (_) => aoFiltrar(v),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(right: 4),
-              child: Text(
-                'Vence em:',
-                style: TextStyle(fontSize: 14, color: Cores.textoFraco),
-              ),
-            ),
-            for (final dias in faixasVencimento)
-              FilterChip(
-                label: Text('até $dias dias'),
-                selected: venceEm == dias,
-                labelStyle: _estiloChip(venceEm == dias),
-                onSelected: (marcado) => aoVencer(marcado ? dias : null),
-              ),
-          ],
-        ),
-        // PD12: aparece só quando há o que revisar (ou o filtro está ligado).
-        if (comAvisos > 0 || soComAvisos) ...[
-          const SizedBox(height: 12),
-          FilterChip(
-            avatar: Icon(
-              Icons.warning_amber_rounded,
-              size: 18,
-              color: soComAvisos ? Colors.white : Cores.alerta,
-            ),
-            label: _rotulo('Com aviso da importação', comAvisos),
-            selected: soComAvisos,
+        _grupo('Situação', [
+          ChoiceChip(
+            label: _rotulo('Todos', contagem.todasVigencias),
+            selected: filtro.vigencia == null,
             showCheckmark: false,
-            labelStyle: _estiloChip(soComAvisos),
-            onSelected: aoFiltrarAvisos,
+            labelStyle: _estiloChip(filtro.vigencia == null),
+            onSelected: (_) => aoFiltrar(filtro.comVigencia(null)),
           ),
-        ],
+          for (final v in _ordemFiltros)
+            ChoiceChip(
+              label: _rotulo(v.rotulo, contagem.vigencias[v]!),
+              selected: filtro.vigencia == v,
+              showCheckmark: false,
+              labelStyle: _estiloChip(filtro.vigencia == v),
+              onSelected: (_) => aoFiltrar(filtro.comVigencia(v)),
+            ),
+        ]),
+        // PD17: aceita mais de um tipo ao mesmo tempo.
+        _grupo('Tipo', [
+          ChoiceChip(
+            label: _rotulo('Todos os tipos', contagem.todosTipos),
+            selected: filtro.tipos.isEmpty,
+            showCheckmark: false,
+            labelStyle: _estiloChip(filtro.tipos.isEmpty),
+            onSelected: (_) => aoFiltrar(filtro.comTipos(const {})),
+          ),
+          for (final t in TipoConcedente.values)
+            FilterChip(
+              label: _rotulo(t.rotulo, contagem.tipos[t]!),
+              selected: filtro.tipos.contains(t),
+              labelStyle: _estiloChip(filtro.tipos.contains(t)),
+              onSelected: (_) => aoFiltrar(filtro.alternarTipo(t)),
+            ),
+        ]),
+        _grupo('Vence em', [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('de', style: _estiloFaixa),
+              const SizedBox(width: 8),
+              _dias('de', de),
+              const SizedBox(width: 8),
+              const Text('a', style: _estiloFaixa),
+              const SizedBox(width: 8),
+              _dias('até', ate),
+              const SizedBox(width: 8),
+              const Text('dias', style: _estiloFaixa),
+              const SizedBox(width: 8),
+            ],
+          ),
+          for (final dias in faixasVencimento)
+            FilterChip(
+              label: _rotulo('até $dias dias', contagem.venceEm[dias]!),
+              selected: filtro.venceEm == FaixaDias.ate(dias),
+              labelStyle: _estiloChip(filtro.venceEm == FaixaDias.ate(dias)),
+              onSelected: (marcado) => aoFiltrar(
+                filtro.comVenceEm(marcado ? FaixaDias.ate(dias) : null),
+              ),
+            ),
+        ]),
+        if (filtro.venceEm?.invertida ?? false)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'O primeiro número de dias precisa ser menor ou igual ao segundo.',
+              style: TextStyle(fontSize: 13, color: Cores.alertaTexto),
+            ),
+          ),
+        if (contagem.haAvisos || filtro.ativo)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                // PD12: some só quando não há mais o que revisar.
+                if (contagem.haAvisos || filtro.comAvisos)
+                  FilterChip(
+                    avatar: Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: filtro.comAvisos ? Colors.white : Cores.alerta,
+                    ),
+                    label: _rotulo(
+                      'Com aviso da importação',
+                      contagem.comAvisos,
+                    ),
+                    selected: filtro.comAvisos,
+                    showCheckmark: false,
+                    labelStyle: _estiloChip(filtro.comAvisos),
+                    onSelected: (v) => aoFiltrar(filtro.soComAvisos(v)),
+                  ),
+                if (filtro.ativo) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Mostrando $resultado de $total',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Cores.marinho,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: aoLimpar,
+                    icon: const Icon(Icons.close, size: 18),
+                    label: const Text('Limpar filtros'),
+                  ),
+                ],
+              ],
+            ),
+          ),
       ],
     ),
   );
