@@ -37,11 +37,12 @@ O menu continua à vista quando você abre um convênio. Tocar de novo na seçã
 
 Na seção **Convênios**:
 
-- **Resumo:** os quatro quadros do alto mostram quantos convênios estão vigentes, vencem em 30 dias, estão em tramitação e venceram. Toque num quadro para ver só esses. O de 30 dias fica laranja quando há algum.
 - **Busca:** digite no campo de cima parte da razão social ou do nome fantasia da concedente, o número do convênio (por exemplo, `PR-212/2026`) ou o número do processo SEI. A lista se ajusta enquanto você digita.
-- **Filtros:** toque em um dos botões abaixo da busca para ver só um tipo de convênio; cada botão mostra quantos há. Toque em **Todos** para voltar a ver tudo.
+- **Situação:** toque em um dos botões abaixo da busca para ver só os convênios nessa situação; cada botão mostra quantos há. Toque em **Todos** para voltar a ver todas.
+- **Tipo:** toque em **Instituição Pública**, **Instituição Privada** ou outro tipo de concedente para ver só os convênios desse tipo. Dá para marcar mais de um; toque de novo para desmarcar, ou em **Todos os tipos**.
+- **Combinar filtros:** os filtros valem juntos. Para ver os convênios públicos prestes a vencer, complete a frase **Com vencimento entre 0 e 30 dias** e toque em **Instituição Pública**; para os que já venceram, toque em **Vencido**, que substitui o prazo e mantém o tipo. O número em cada botão mostra quantos convênios ele traz com os outros filtros ligados. **Limpar filtros** tira todos de uma vez.
 - **Exportar planilha:** o botão **Exportar planilha** salva um arquivo `.csv`, que o Excel abre, com os convênios que estão na tela (com a busca e os filtros aplicados). As colunas seguem a planilha da Divisão.
-- **Vence em:** na linha de baixo, escolha **até 30 dias**, **até 90 dias**, **até 180 dias** ou **até 365 dias** para ver só os convênios vigentes que vencem nesse prazo. Toque de novo no mesmo botão para tirar o filtro.
+- **Com vencimento entre … e … dias:** complete as duas lacunas da frase (por exemplo, entre **31** e **60** dias) para ver só os convênios vigentes que vencem nesse prazo, a começar pelo que vence antes. Os campos começam com **0** e com os dias que faltam para o convênio mais distante de vencer; assim, a lista aparece inteira, inclusive os vencidos e os em tramitação.
 - **Com aviso da importação:** quando a importação das planilhas grava um convênio com algum problema (por exemplo, uma data que não pôde ser lida ou um CNPJ inválido), aparece este botão, com o número de convênios. Toque nele para ver só esses convênios e corrigi-los. Ele some quando não há mais avisos pendentes.
 
 O que significa cada etiqueta colorida:
@@ -90,7 +91,9 @@ O sistema confere o CPF/CNPJ. Se algum número estiver errado, aparece **"CPF ou
 
 Para **corrigir** os dados de uma concedente, toque nela na lista, altere e salve.
 
-**Exportar as concedentes:** na seção **Concedentes**, o botão **Exportar planilha** salva um arquivo `.csv`, que o Excel abre, com as concedentes que estão na tela (com a busca aplicada). As colunas são razão social, nome fantasia, CPF/CNPJ, tipo, cidade, UF, ramo de atividade e e-mail.
+**Filtrar as concedentes:** abaixo da busca, escolha um ou mais **tipos** de instituição, a situação dos **convênios** e o **local** (UF e cidade; dá para digitar para achar a cidade). Em **Convênio**, aparecem as concedentes que têm pelo menos um convênio naquela situação: a que tem um convênio vencido e outro vigente aparece nas duas. **Sem convênio** mostra as que não têm nenhum. Os filtros valem juntos, e **Limpar filtros** tira todos de uma vez.
+
+**Exportar as concedentes:** na seção **Concedentes**, o botão **Exportar planilha** salva um arquivo `.csv`, que o Excel abre, com as concedentes que estão na tela (com a busca e os filtros aplicados). As colunas são razão social, nome fantasia, CPF/CNPJ, tipo, cidade, UF, ramo de atividade e e-mail.
 
 ## 6. Cadastrar um novo convênio
 
@@ -178,4 +181,4 @@ Verifique a conexão com a internet e tente de novo. Se persistir, avise quem ad
 
 ## O que ainda não existe nesta versão
 
-Estão previstos, mas **ainda não funcionam**: a página pública de consulta para empresas e o painel com gráficos. Os avisos automáticos de vencimento já estão prontos, mas só começam a chegar por e-mail quando o envio for configurado no servidor; até lá, use o filtro **Vence em** da lista de convênios.
+Estão previstos, mas **ainda não funcionam**: a página pública de consulta para empresas e o painel com gráficos. Os avisos automáticos de vencimento já estão prontos, mas só começam a chegar por e-mail quando o envio for configurado no servidor; até lá, use o filtro **Com vencimento entre** da lista de convênios.

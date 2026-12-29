@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/repositorio.dart';
 import '../dominio/documentos.dart';
 import '../dominio/exportacao.dart';
+import '../dominio/filtro_concedentes.dart';
 import '../dominio/modelos.dart';
 import 'comum.dart';
+import 'filtros.dart';
 import 'tema.dart';
 
 class ConcedentesPage extends StatefulWidget {
@@ -26,12 +30,14 @@ class ConcedentesPage extends StatefulWidget {
 }
 
 class _ConcedentesPageState extends State<ConcedentesPage> {
-  String _busca = '';
+  var _filtro = const FiltroConcedentes();
+  final _busca = TextEditingController();
   int _pagina = 1;
   final _rolagem = ScrollController();
 
   @override
   void dispose() {
+    _busca.dispose();
     _rolagem.dispose();
     super.dispose();
   }
@@ -41,23 +47,23 @@ class _ConcedentesPageState extends State<ConcedentesPage> {
     if (_rolagem.hasClients) _rolagem.jumpTo(0);
   }
 
-  // Guardado para não reabrir o stream a cada letra da busca.
+  // Guardados para não reabrir os streams a cada letra da busca.
   late final _concedentes = widget.repo.concedentes();
+  late final _convenios = widget.repo.convenios();
 
   void _nova() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => ConcedenteForm(repo: widget.repo)),
   );
 
-  /// As concedentes que combinam com a busca.
-  List<Concedente> _filtrar(List<Concedente> todas) {
-    final termo = _busca.trim().toLowerCase();
-    final doc = normalizar(_busca).toLowerCase();
-    return todas.where((c) {
-      if (termo.isEmpty) return true;
-      return c.razaoSocial.toLowerCase().contains(termo) ||
-          c.nomeFantasia.toLowerCase().contains(termo) ||
-          (doc.isNotEmpty && (c.documento ?? '').toLowerCase().contains(doc));
-    }).toList();
+  /// Muda busca ou filtro e volta à primeira página.
+  void _filtrar(FiltroConcedentes filtro) => setState(() {
+    _filtro = filtro;
+    _pagina = 1;
+  });
+
+  void _limparFiltros() {
+    _busca.clear();
+    _filtrar(const FiltroConcedentes());
   }
 
   /// PD10: exporta para planilha as concedentes que estão na tela.
@@ -85,7 +91,10 @@ class _ConcedentesPageState extends State<ConcedentesPage> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, restricoes) {
       final largo = restricoes.maxWidth >= larguraLarga;
-      final margem = largo ? 32.0 : 16.0;
+      final margem = math.max(
+        largo ? 32.0 : 16.0,
+        (restricoes.maxWidth - 1200) / 2,
+      );
       return Scaffold(
         floatingActionButton: largo
             ? null
@@ -95,137 +104,300 @@ class _ConcedentesPageState extends State<ConcedentesPage> {
                 icon: const Icon(Icons.add),
                 label: const Text('Nova concedente'),
               ),
-        body: Centralizado(
-          larguraMaxima: 1200 + 2 * margem,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(margem, 28, margem, 0),
-            child: StreamBuilder<List<Concedente>>(
-              stream: _concedentes,
-              builder: (context, snap) {
-                final todas = snap.data;
-                final lista = todas == null ? null : _filtrar(todas);
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    CabecalhoPagina(
-                      titulo: 'Concedentes',
-                      subtitulo: 'Empresas, órgãos e profissionais que oferecem estágio.',
-                      acoes: [
-                        if (widget.salvarArquivo != null)
-                          OutlinedButton.icon(
-                            onPressed: lista == null
-                                ? null
-                                : () => _exportar(lista),
-                            icon: const Icon(Icons.download),
-                            label: const Text('Exportar planilha'),
-                          ),
-                        if (largo)
-                          FilledButton.icon(
-                            onPressed: _nova,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Nova concedente'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    Expanded(
-                      child: Card(
-                        clipBehavior: Clip.antiAlias,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(16),
-                          ),
-                          side: BorderSide(color: Cores.borda),
-                        ),
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: TextField(
-                                decoration: const InputDecoration(
-                                  prefixIcon: Icon(Icons.search),
-                                  hintText: 'Buscar por nome, CPF ou CNPJ',
-                                ),
-                                onChanged: (v) => setState(() {
-                                  _busca = v;
-                                  _pagina = 1;
-                                }),
-                              ),
-                            ),
-                            const Divider(height: 1),
-                            Expanded(child: _lista(snap.hasError, lista)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+        body: StreamBuilder<List<Concedente>>(
+          stream: _concedentes,
+          builder: (context, snap) => StreamBuilder<List<Convenio>>(
+            stream: _convenios,
+            builder: (context, snapC) {
+              if (snap.hasError) {
+                return const Center(child: Text('Não foi possível carregar.'));
+              }
+              final todas = snap.data;
+              if (todas == null) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              return _conteudo(todas, snapC.data, largo, margem);
+            },
           ),
         ),
       );
     },
   );
 
-  Widget _lista(bool erro, List<Concedente>? lista) {
-    if (erro) {
-      return const Center(child: Text('Não foi possível carregar.'));
+  Widget _conteudo(
+    List<Concedente> todas,
+    List<Convenio>? convenios,
+    bool largo,
+    double margem,
+  ) {
+    final hoje = widget.agora();
+    final porConcedente = <String?, List<Convenio>>{};
+    for (final c in convenios ?? const <Convenio>[]) {
+      (porConcedente[c.concedenteId] ??= []).add(c);
     }
-    if (lista == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (lista.isEmpty) {
-      return const Center(child: Text('Nenhuma concedente.'));
-    }
+    final itens = [
+      for (final k in todas)
+        ItemConcedente(k, porConcedente[k.id] ?? const [], hoje),
+    ];
+    final lista = _filtro.aplicar(itens);
     final pagina = paginar(lista, _pagina);
-    return ListView.separated(
+    return CustomScrollView(
       controller: _rolagem,
-      padding: const EdgeInsets.only(bottom: 88),
-      // Com mais de uma página, o último item é a navegação entre elas.
-      itemCount: pagina.itens.length + (pagina.paginas > 1 ? 1 : 0),
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, i) {
-        if (i == pagina.itens.length) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Paginacao(
-              pagina: pagina.pagina,
-              paginas: pagina.paginas,
-              aoMudar: _irPara,
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(margem, 28, margem, 0),
+          sliver: SliverList.list(
+            children: [
+              CabecalhoPagina(
+                titulo: 'Concedentes',
+                subtitulo:
+                    'Empresas, órgãos e profissionais que oferecem estágio.',
+                acoes: [
+                  if (widget.salvarArquivo != null)
+                    OutlinedButton.icon(
+                      onPressed: () => _exportar(lista),
+                      icon: const Icon(Icons.download),
+                      label: const Text('Exportar planilha'),
+                    ),
+                  if (largo)
+                    FilledButton.icon(
+                      onPressed: _nova,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Nova concedente'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              _Filtros(
+                filtro: _filtro,
+                contagem: _filtro.contar(itens),
+                nomesCidades: {
+                  for (final i in itens) i.cidade: i.concedente.cidade.trim(),
+                },
+                comConvenios: convenios != null,
+                resultado: lista.length,
+                total: todas.length,
+                busca: _busca,
+                aoFiltrar: _filtrar,
+                aoLimpar: _limparFiltros,
+              ),
+            ],
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: margem),
+          sliver: lista.isEmpty
+              ? const SliverToBoxAdapter(
+                  child: Moldura(
+                    ultimo: true,
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: Text('Nenhuma concedente.')),
+                    ),
+                  ),
+                )
+              : SliverList.builder(
+                  itemCount: pagina.itens.length,
+                  itemBuilder: (context, i) => Moldura(
+                    ultimo: i == pagina.itens.length - 1,
+                    child: _linha(pagina.itens[i]),
+                  ),
+                ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(margem, 12, margem, 96),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  lista.length == 1
+                      ? '1 concedente'
+                      : '${lista.length} concedentes',
+                  style: const TextStyle(fontSize: 13, color: Cores.textoFraco),
+                ),
+                if (pagina.paginas > 1) ...[
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Paginacao(
+                      pagina: pagina.pagina,
+                      paginas: pagina.paginas,
+                      aoMudar: _irPara,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          );
-        }
-        final c = pagina.itens[i];
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 4,
           ),
-          title: NomeConcedente(
-            razaoSocial: c.razaoSocial,
-            fantasia: c.fantasiaDistinta,
-            estilo: const TextStyle(
-              fontWeight: FontWeight.w600,
-              color: Cores.marinho,
-            ),
-            estiloFantasia: const TextStyle(color: Cores.texto),
-          ),
-          subtitle: Text(
-            '${c.documentoFormatado.isEmpty ? 'sem documento' : c.documentoFormatado}'
-            ' · ${c.tipo.rotulo} · ${c.cidade}/${c.uf}',
-            style: const TextStyle(color: Cores.textoFraco),
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => ConcedenteForm(repo: widget.repo, concedente: c),
-            ),
-          ),
-        );
-      },
+        ),
+      ],
     );
   }
+
+  Widget _linha(Concedente c) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+    title: NomeConcedente(
+      razaoSocial: c.razaoSocial,
+      fantasia: c.fantasiaDistinta,
+      estilo: const TextStyle(
+        fontWeight: FontWeight.w600,
+        color: Cores.marinho,
+      ),
+      estiloFantasia: const TextStyle(color: Cores.texto),
+    ),
+    subtitle: Text(
+      '${c.documentoFormatado.isEmpty ? 'sem documento' : c.documentoFormatado}'
+      ' · ${c.tipo.rotulo} · ${c.cidade}/${c.uf}',
+      style: const TextStyle(color: Cores.textoFraco),
+    ),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ConcedenteForm(repo: widget.repo, concedente: c),
+      ),
+    ),
+  );
+}
+
+/// Busca e filtros, no topo do cartão da lista (PD17).
+class _Filtros extends StatelessWidget {
+  const _Filtros({
+    required this.filtro,
+    required this.contagem,
+    required this.nomesCidades,
+    required this.comConvenios,
+    required this.resultado,
+    required this.total,
+    required this.busca,
+    required this.aoFiltrar,
+    required this.aoLimpar,
+  });
+
+  final FiltroConcedentes filtro;
+  final ContagemConcedentes contagem;
+
+  /// Da cidade sem acento nem caixa para o nome como foi cadastrado.
+  final Map<String, String> nomesCidades;
+
+  /// Sem os convênios (carregando ou erro), não há como filtrar por eles.
+  final bool comConvenios;
+  final int resultado;
+  final int total;
+  final TextEditingController busca;
+  final ValueChanged<FiltroConcedentes> aoFiltrar;
+  final VoidCallback aoLimpar;
+
+  /// Lista para escolher, onde se pode digitar para achar a opção.
+  Widget _escolha({
+    required String nome,
+    required String todas,
+    required String? valor,
+    required Map<String, int> opcoes,
+    required String Function(String) rotulo,
+    required ValueChanged<String?> aoMudar,
+  }) {
+    // A escolhida fica na lista mesmo que os outros filtros a zerem.
+    final chaves = {...opcoes.keys, ?valor}.toList()..sort();
+    return DropdownMenu<String>(
+      // Refaz o campo quando a escolha muda por fora (limpar, trocar a UF).
+      key: ValueKey('$nome-$valor'),
+      label: Text(nome),
+      width: nome == 'UF' ? 140 : 280,
+      menuHeight: 320,
+      enableFilter: true,
+      requestFocusOnTap: true,
+      initialSelection: valor,
+      filterCallback: (entradas, texto) {
+        final t = paraBusca(texto);
+        return [
+          for (final e in entradas)
+            if (e.value.isEmpty || paraBusca(e.label).contains(t)) e,
+        ];
+      },
+      onSelected: (v) => aoMudar(v == null || v.isEmpty ? null : v),
+      dropdownMenuEntries: [
+        // Sem escolha, o campo fica vazio, pronto para digitar.
+        if (valor != null) DropdownMenuEntry(value: '', label: todas),
+        for (final k in chaves)
+          DropdownMenuEntry(
+            value: k,
+            label: '${rotulo(k)} · ${opcoes[k] ?? 0}',
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => PainelFiltros(
+    children: [
+      TextField(
+        controller: busca,
+        decoration: const InputDecoration(
+          prefixIcon: Icon(Icons.search),
+          hintText: 'Buscar por nome, CPF ou CNPJ',
+        ),
+        onChanged: (v) => aoFiltrar(filtro.comBusca(v)),
+      ),
+      GrupoTipos(
+        tipos: filtro.tipos,
+        contagem: contagem.tipos,
+        todos: contagem.todosTipos,
+        aoMudar: (t) => aoFiltrar(filtro.comTipos(t)),
+      ),
+      if (comConvenios)
+        GrupoFiltro(
+          nome: 'Convênio',
+          opcoes: [
+            OpcaoUnica(
+              texto: 'Todas',
+              n: contagem.todasVigencias,
+              selecionada: filtro.vigencia == null && !filtro.semConvenio,
+              aoEscolher: () => aoFiltrar(filtro.comVigencia(null)),
+            ),
+            for (final v in ordemVigencias)
+              OpcaoUnica(
+                texto: v.rotulo,
+                n: contagem.vigencias[v]!,
+                selecionada: filtro.vigencia == v,
+                aoEscolher: () => aoFiltrar(filtro.comVigencia(v)),
+              ),
+            OpcaoUnica(
+              texto: 'Sem convênio',
+              n: contagem.semConvenio,
+              selecionada: filtro.semConvenio,
+              aoEscolher: () => aoFiltrar(filtro.soSemConvenio()),
+            ),
+          ],
+        ),
+      GrupoFiltro(
+        nome: 'Local',
+        opcoes: [
+          _escolha(
+            nome: 'UF',
+            todas: 'Todas',
+            valor: filtro.uf,
+            opcoes: contagem.ufs,
+            rotulo: (uf) => uf,
+            aoMudar: (v) => aoFiltrar(filtro.comUf(v)),
+          ),
+          _escolha(
+            nome: 'Cidade',
+            todas: 'Todas',
+            valor: filtro.cidade,
+            opcoes: contagem.cidades,
+            rotulo: (c) => nomesCidades[c] ?? c,
+            aoMudar: (v) => aoFiltrar(filtro.comCidade(v)),
+          ),
+        ],
+      ),
+      LinhaResultado(
+        ativo: filtro.ativo,
+        resultado: resultado,
+        total: total,
+        aoLimpar: aoLimpar,
+      ),
+    ],
+  );
 }
 
 class ConcedenteForm extends StatefulWidget {

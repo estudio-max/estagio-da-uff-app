@@ -121,6 +121,18 @@ void main() {
       );
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('AS'), findsOneWidget);
+      // Os filtros podem deixar o primeiro convênio abaixo da dobra.
+      await tester.scrollUntilVisible(
+        find.text('Fictícia'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Fictícia'));
       await tester.pumpAndSettle();
       expect(find.text('Andamento do processo'), findsOneWidget);
