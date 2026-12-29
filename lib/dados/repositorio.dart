@@ -10,6 +10,11 @@ class ErroNegocio implements Exception {
   String toString() => campos.values.join(' ');
 }
 
+/// PD15: só a última etapa pode ser excluída.
+const erroNaoEUltimaEtapa = ErroNegocio({
+  'etapa': 'Só a última etapa pode ser excluída, e esta não é mais a última.',
+});
+
 abstract class Repositorio {
   Stream<List<Concedente>> concedentes();
   Stream<List<Convenio>> convenios();
@@ -28,8 +33,8 @@ abstract class Repositorio {
 
   Future<void> adicionarEtapa(String convenioId, Etapa etapa);
 
-  /// PD15: apaga uma etapa registrada por engano e registra a exclusão no
-  /// histórico (RF08).
+  /// PD15: apaga a última etapa, registrada por engano, e registra a exclusão
+  /// no histórico (RF08). Se ela não for mais a última, lança [ErroNegocio].
   Future<void> excluirEtapa(String convenioId, Etapa etapa);
 
   /// PD12: marca como resolvidos os avisos da importação e registra no

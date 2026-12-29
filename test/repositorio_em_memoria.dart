@@ -149,12 +149,12 @@ class RepositorioEmMemoria implements Repositorio {
 
   @override
   Future<void> excluirEtapa(String convenioId, Etapa etapa) async {
-    final restantes = (_etapas[convenioId] ??= [])
-      ..removeWhere((e) => e.id == etapa.id);
     final i = _convenios.indexWhere((c) => c.id == convenioId);
-    if (i >= 0) {
-      _convenios[i] = comEtapaExcluida(_convenios[i], etapa, restantes);
-    }
+    final ordem = etapasEmOrdem(_convenios[i], _etapas[convenioId] ?? const []);
+    if (ordem.lastOrNull?.id != etapa.id) throw erroNaoEUltimaEtapa;
+    final restantes = ordem.sublist(0, ordem.length - 1);
+    _etapas[convenioId] = restantes;
+    _convenios[i] = comEtapaExcluida(_convenios[i], restantes);
     (_historico[convenioId] ??= []).insert(
       0,
       RegistroHistorico(

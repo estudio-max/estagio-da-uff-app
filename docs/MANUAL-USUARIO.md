@@ -143,7 +143,7 @@ Cada vez que o processo avança, registre a etapa:
 
 A etapa aparece na lista do andamento, no histórico e, como **etapa atual**, na lista de convênios.
 
-Se você registrou uma etapa por engano, toque na **lixeira** ao lado da data dela (**Excluir etapa**) e confirme. A etapa sai do andamento, a etapa atual volta para a anterior, e a exclusão fica no histórico.
+Se você registrou uma etapa por engano, toque na **lixeira vermelha** ao lado da data dela (**Excluir etapa**) e confirme. Só a **última** etapa pode ser excluída: para apagar uma anterior, exclua antes as que vêm depois dela. A etapa sai do andamento, a etapa atual volta para a anterior, e a exclusão fica no histórico.
 
 ## 9. Ler o histórico
 

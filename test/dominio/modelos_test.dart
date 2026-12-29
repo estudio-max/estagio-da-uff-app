@@ -441,17 +441,35 @@ void main() {
         comEtapaRegistrada(novoConvenio(), analise),
         despacho,
       );
-      // Excluir uma etapa que não é a atual não muda a atual.
-      expect(
-        comEtapaExcluida(c, analise, [despacho]).etapaAtual,
-        despacho.tipo,
-      );
-      final volta = comEtapaExcluida(c, despacho, [analise]);
+      final volta = comEtapaExcluida(c, [analise]);
       expect(volta.etapaAtual, TipoEtapa.analise);
       expect(volta.etapaAtualData, DateTime(2026, 9, 10));
-      final vazio = comEtapaExcluida(volta, analise, const []);
+      final vazio = comEtapaExcluida(volta, const []);
       expect(vazio.etapaAtual, isNull);
       expect(vazio.etapaAtualData, isNull);
+    });
+
+    test('PD15: a última da linha do tempo é a etapa atual', () {
+      Etapa e(String id, TipoEtapa t, DateTime d) =>
+          Etapa(id: id, tipo: t, data: d);
+      final recebida = e(
+        'z',
+        TipoEtapa.documentacaoRecebida,
+        DateTime(2026, 9, 10),
+      );
+      final termo = e('a', TipoEtapa.termoPreparado, DateTime(2026, 9, 10));
+      final antiga = e('m', TipoEtapa.enviadoCepex, DateTime(2026, 9));
+      final todas = [termo, recebida, antiga];
+      List<String?> ids(Convenio c) =>
+          etapasEmOrdem(c, todas).map((e) => e.id).toList();
+      // Por data e, na mesma data, pelo percurso.
+      expect(ids(novoConvenio()), ['m', 'z', 'a']);
+      // Registrada por último no mesmo dia, ainda que anterior no percurso.
+      expect(ids(comEtapaRegistrada(novoConvenio(), recebida)), [
+        'm',
+        'a',
+        'z',
+      ]);
     });
 
     test('a cópia da etapa atual não entra no histórico', () {

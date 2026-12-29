@@ -56,7 +56,7 @@ class ConvenioDetalhe extends StatelessWidget {
                         _AvisosImportacao(repo: repo, c: c, concedente: k),
                         const SizedBox(height: 24),
                       ],
-                      _Etapas(repo: repo, convenioId: id, tipo: k?.tipo),
+                      _Etapas(repo: repo, c: c, tipo: k?.tipo),
                       const SizedBox(height: 24),
                       _Dados(c: c),
                     ];
@@ -355,14 +355,10 @@ class _Dados extends StatelessWidget {
 }
 
 class _Etapas extends StatelessWidget {
-  const _Etapas({
-    required this.repo,
-    required this.convenioId,
-    required this.tipo,
-  });
+  const _Etapas({required this.repo, required this.c, required this.tipo});
 
   final Repositorio repo;
-  final String convenioId;
+  final Convenio c;
 
   /// Tipo da concedente: define o percurso das etapas (D33).
   final TipoConcedente? tipo;
@@ -443,7 +439,7 @@ class _Etapas extends StatelessWidget {
     );
     if (etapa == null || !context.mounted) return;
     try {
-      await repo.adicionarEtapa(convenioId, etapa);
+      await repo.adicionarEtapa(c.id!, etapa);
     } on Exception {
       if (context.mounted) {
         avisar(context, 'Não foi possível registrar a etapa.');
@@ -451,7 +447,7 @@ class _Etapas extends StatelessWidget {
     }
   }
 
-  /// PD15: etapa registrada por engano; pede confirmação antes de apagar.
+  /// PD15: última etapa, registrada por engano; pede confirmação antes de apagar.
   Future<void> _excluir(BuildContext context, Etapa etapa) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -475,8 +471,10 @@ class _Etapas extends StatelessWidget {
     );
     if (ok != true || !context.mounted) return;
     try {
-      await repo.excluirEtapa(convenioId, etapa);
+      await repo.excluirEtapa(c.id!, etapa);
       if (context.mounted) avisar(context, 'Etapa excluída.');
+    } on ErroNegocio catch (e) {
+      if (context.mounted) avisar(context, e.toString());
     } on Exception {
       if (context.mounted) {
         avisar(context, 'Não foi possível excluir a etapa.');
@@ -486,9 +484,9 @@ class _Etapas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StreamBuilder<List<Etapa>>(
-    stream: repo.etapas(convenioId),
+    stream: repo.etapas(c.id!),
     builder: (context, snap) {
-      final etapas = snap.data ?? const <Etapa>[];
+      final etapas = etapasEmOrdem(c, snap.data ?? const []);
       return Secao(
         titulo: 'Andamento do processo',
         acao: FilledButton.tonalIcon(
@@ -507,7 +505,9 @@ class _Etapas extends StatelessWidget {
               _PassoEtapa(
                 etapas[i],
                 ultimo: i == etapas.length - 1,
-                aoExcluir: () => _excluir(context, etapas[i]),
+                aoExcluir: i == etapas.length - 1
+                    ? () => _excluir(context, etapas[i])
+                    : null,
               ),
         ],
       );
@@ -521,7 +521,9 @@ class _PassoEtapa extends StatelessWidget {
 
   final Etapa e;
   final bool ultimo;
-  final VoidCallback aoExcluir;
+
+  /// Nulo nas etapas que não são a última (PD15).
+  final VoidCallback? aoExcluir;
 
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
@@ -590,18 +592,21 @@ class _PassoEtapa extends StatelessWidget {
         const SizedBox(width: 4),
         Align(
           alignment: Alignment.topCenter,
+          // Sem lixeira, o espaço fica reservado para alinhar as datas.
           child: SizedBox.square(
             dimension: 28,
-            child: IconButton(
-              tooltip: 'Excluir etapa',
-              padding: EdgeInsets.zero,
-              icon: const Icon(
-                Icons.delete_outline,
-                size: 20,
-                color: Cores.textoFraco,
-              ),
-              onPressed: aoExcluir,
-            ),
+            child: aoExcluir == null
+                ? null
+                : IconButton(
+                    tooltip: 'Excluir etapa',
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Cores.perigo,
+                    ),
+                    onPressed: aoExcluir,
+                  ),
           ),
         ),
       ],

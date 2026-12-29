@@ -715,38 +715,48 @@ Convenio comEtapaRegistrada(Convenio c, Etapa nova) {
   return c.copyWith(etapaAtual: nova.tipo, etapaAtualData: soData(nova.data));
 }
 
-/// PD15: atualiza a cópia da etapa atual quando [excluida] era a atual: volta
-/// à mais recente das [restantes], ou fica sem etapa se não sobrou nenhuma.
-Convenio comEtapaExcluida(
-  Convenio c,
-  Etapa excluida,
-  Iterable<Etapa> restantes,
-) {
-  final data = c.etapaAtualData;
-  final eraAtual =
-      c.etapaAtual == excluida.tipo &&
-      data != null &&
-      soData(data) == soData(excluida.data);
-  if (!eraAtual) return c;
+/// PD15: a cópia da etapa atual depois de excluir a última etapa: volta à mais
+/// recente das [restantes], ou fica sem etapa se não sobrou nenhuma.
+Convenio comEtapaExcluida(Convenio c, Iterable<Etapa> restantes) {
   final etapa = etapaMaisRecente(restantes);
   return etapa == null
       ? c.copyWith(limparEtapaAtual: true)
       : c.copyWith(etapaAtual: etapa.tipo, etapaAtualData: soData(etapa.data));
 }
 
+/// As etapas por data. Na mesma data, vale a ordem do percurso, com a etapa
+/// atual do convênio por último: assim a última da linha do tempo é sempre a
+/// etapa atual, e é a única que pode ser excluída (PD15).
+List<Etapa> etapasEmOrdem(Convenio c, Iterable<Etapa> etapas) {
+  bool atual(Etapa e) =>
+      e.tipo == c.etapaAtual &&
+      c.etapaAtualData != null &&
+      soData(e.data) == soData(c.etapaAtualData!);
+  return [...etapas]..sort((a, b) {
+    final porData = soData(a.data).compareTo(soData(b.data));
+    if (porData != 0) return porData;
+    if (atual(a) != atual(b)) return atual(a) ? 1 : -1;
+    final porPercurso = _ordemEtapa(a.tipo).compareTo(_ordemEtapa(b.tipo));
+    return porPercurso != 0 ? porPercurso : (a.id ?? '').compareTo(b.id ?? '');
+  });
+}
+
+/// Posição da etapa no percurso.
+int _ordemEtapa(TipoEtapa t) {
+  final i = TipoEtapa.privado.indexOf(t);
+  return i >= 0 ? i : TipoEtapa.publico.indexOf(t);
+}
+
 /// A etapa em que o processo está: a de data mais recente; na mesma data, a
 /// que vem depois no percurso (PD06). Usada para preencher a cópia da etapa
 /// atual nos convênios que têm etapas mas ainda não têm a cópia.
 Etapa? etapaMaisRecente(Iterable<Etapa> etapas) {
-  int ordem(TipoEtapa t) {
-    final i = TipoEtapa.privado.indexOf(t);
-    return i >= 0 ? i : TipoEtapa.publico.indexOf(t);
-  }
-
   Etapa? atual;
   for (final e in etapas) {
     final r = atual == null ? 1 : soData(e.data).compareTo(soData(atual.data));
-    if (r > 0 || (r == 0 && ordem(e.tipo) >= ordem(atual!.tipo))) atual = e;
+    if (r > 0 || (r == 0 && _ordemEtapa(e.tipo) >= _ordemEtapa(atual!.tipo))) {
+      atual = e;
+    }
   }
   return atual;
 }

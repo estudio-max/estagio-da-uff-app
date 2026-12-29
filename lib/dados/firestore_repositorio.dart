@@ -202,13 +202,13 @@ class FirestoreRepositorio implements Repositorio {
     final ref = _convenios.doc(convenioId);
     final doc = await ref.get();
     final atual = Convenio.fromMap(ref.id, doc.data() ?? const {});
-    final etapas = await ref.collection('etapas').get();
-    // Outra pessoa já excluiu: nada a fazer.
-    if (!etapas.docs.any((d) => d.id == etapa.id)) return;
-    final novo = comEtapaExcluida(atual, etapa, [
-      for (final d in etapas.docs)
-        if (d.id != etapa.id) Etapa.fromMap(d.data(), id: d.id),
+    final snap = await ref.collection('etapas').get();
+    final etapas = etapasEmOrdem(atual, [
+      for (final d in snap.docs) Etapa.fromMap(d.data(), id: d.id),
     ]);
+    // Outra pessoa pode ter registrado ou excluído uma etapa nesse meio-tempo.
+    if (etapas.lastOrNull?.id != etapa.id) throw erroNaoEUltimaEtapa;
+    final novo = comEtapaExcluida(atual, etapas.take(etapas.length - 1));
     await (_db.batch()
           ..delete(ref.collection('etapas').doc(etapa.id))
           ..update(ref, {
